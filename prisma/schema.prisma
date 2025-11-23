@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String?   @unique
+  phoneNumber   String?   @unique
+  name          String?
+  role          UserRole  @default(CUSTOMER)
+  password      String?
+  emailVerified DateTime?
+  phoneVerified Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  admin         Admin?
+  customer      Customer?
+  orders        Order[]
+  sessions      Session[]
+  staff         Staff?
+}
+
+model Customer {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  loyaltyPoints Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Staff {
+  id           String     @id @default(cuid())
+  userId       String     @unique
+  restaurantId String
+  position     String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Restaurant {
+  id        String      @id @default(cuid())
+  name      String
+  address   String?
+  phone     String?
+  email     String?
+  logo      String?
+  settings  Json?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  inventory Inventory[]
+  menuItems MenuItem[]
+  orders    Order[]
+  staff     Staff[]
+  tables    Table[]
+}
+
+model Table {
+  id           String     @id @default(cuid())
+  number       Int        @unique
+  qrCode       String     @unique
+  restaurantId String
+  capacity     Int        @default(4)
+  status       String     @default("available")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  orders       Order[]
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+}
+
+model MenuItem {
+  id           String           @id @default(cuid())
+  name         String
+  description  String?
+  price        Float
+  image        String?
+  category     String
+  dietaryType  DietaryType      @default(OTHER)
+  available    Boolean          @default(true)
+  restaurantId String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  ingredients  IngredientItem[]
+  restaurant   Restaurant       @relation(fields: [restaurantId], references: [id])
+  orderItems   OrderItem[]
+}
+
+model IngredientItem {
+  id          String    @id @default(cuid())
+  menuItemId  String
+  inventoryId String
+  quantity    Float
+  unit        String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  inventory   Inventory @relation(fields: [inventoryId], references: [id])
+  menuItem    MenuItem  @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id           String      @id @default(cuid())
+  orderNumber  String      @unique
+  status       OrderStatus @default(PENDING)
+  totalAmount  Float
+  tableId      String?
+  userId       String?
+  restaurantId String
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  table        Table?      @relation(fields: [tableId], references: [id])
+  user         User?       @relation(fields: [userId], references: [id])
+  items        OrderItem[]
+  payment      Payment?
+}
+
+model OrderItem {
+  id                  String   @id @default(cuid())
+  orderId             String
+  menuItemId          String
+  quantity            Int
+  price               Float
+  specialInstructions String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  menuItem            MenuItem @relation(fields: [menuItemId], references: [id])
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  orderId         String        @unique
+  amount          Float
+  status          PaymentStatus @default(PENDING)
+  method          PaymentMethod
+  transactionId   String?
+  gatewayResponse Json?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Inventory {
+  id              String           @id @default(cuid())
+  name            String
+  description     String?
+  quantity        Float
+  unit            String
+  minStock        Float            @default(0)
+  maxStock        Float?
+  restaurantId    String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  ingredientItems IngredientItem[]
+  restaurant      Restaurant       @relation(fields: [restaurantId], references: [id])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum UserRole {
+  CUSTOMER
+  STAFF
+  KITCHEN
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  SERVED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  UPI
+  RAZORPAY
+  STRIPE
+  GOOGLE_PAY
+  PHONE_PAY
+  PAYTM
+}
+
+enum DietaryType {
+  VEG
+  NON_VEG
+  VEGAN
+  OTHER
+}
