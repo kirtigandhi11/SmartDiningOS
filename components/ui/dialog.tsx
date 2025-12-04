@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode } from "react";
+import React, { ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
       onClick={() => onOpenChange(false)}
     >
       <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 bg-charcoal/60 backdrop-blur-sm animate-fade-in"
         aria-hidden="true"
       />
       <div
@@ -65,7 +65,7 @@ export function DialogContent({
   return (
     <div
       className={cn(
-        "relative bg-background rounded-lg shadow-lg p-6 w-full max-w-md mx-4",
+        "relative bg-white rounded-lg shadow-2xl border border-charcoal/10 p-6 w-full max-w-md mx-4 animate-scale-in",
         className
       )}
     >
@@ -84,7 +84,7 @@ export function DialogHeader({ children, className }: DialogHeaderProps) {
 
 export function DialogTitle({ children, className }: DialogTitleProps) {
   return (
-    <h2 className={cn("text-lg font-semibold leading-none tracking-tight", className)}>
+    <h2 className={cn("text-xl font-bold leading-none tracking-tight text-charcoal", className)}>
       {children}
     </h2>
   );
@@ -95,7 +95,7 @@ export function DialogDescription({
   className,
 }: DialogDescriptionProps) {
   return (
-    <p className={cn("text-sm text-muted-foreground", className)}>
+    <p className={cn("text-sm text-charcoal/70", className)}>
       {children}
     </p>
   );
@@ -117,11 +117,36 @@ export function DialogClose({
   return (
     <button
       onClick={() => onOpenChange(false)}
-      className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+      className="absolute right-4 top-4 rounded-lg opacity-70 ring-offset-background transition-all duration-200 hover:opacity-100 hover:bg-sand/50 p-1 focus:outline-none focus:ring-2 focus:ring-terracotta focus:ring-offset-2"
     >
       <X className="h-4 w-4" />
       <span className="sr-only">Close</span>
     </button>
+  );
+}
+
+interface DialogTriggerProps {
+  children: ReactNode;
+  asChild?: boolean;
+  onClick?: () => void;
+}
+
+export function DialogTrigger({ children, asChild, onClick }: DialogTriggerProps) {
+  // DialogTrigger wraps children and can handle click events
+  // Since Dialog is controlled, the parent manages open state
+  if (asChild && React.isValidElement(children)) {
+    return React.cloneElement(children as React.ReactElement, {
+      onClick: (e: React.MouseEvent) => {
+        onClick?.();
+        (children as React.ReactElement<any>).props?.onClick?.(e);
+      },
+    });
+  }
+  
+  return (
+    <div onClick={onClick} className="inline-block">
+      {children}
+    </div>
   );
 }
 

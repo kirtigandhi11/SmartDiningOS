@@ -63,58 +63,120 @@ npm run db:migrate
 
 5. Start the development server:
 ```bash
+# Local development (localhost only)
 npm run dev
+
+# Network development (accessible from other devices on your network)
+npm run dev:network
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+**Network Access:** If you want to access the app from other devices on your network:
+1. Run `npm run dev:network` instead of `npm run dev`
+2. Find your local IP address (e.g., `192.168.1.100`)
+3. Update `.env` file:
+   - Set `NEXTAUTH_URL="http://YOUR_IP:3000"`
+   - Set `NEXT_PUBLIC_APP_URL="http://YOUR_IP:3000"`
+   - Set `NEXT_PUBLIC_URL="http://YOUR_IP:3000"`
+   - Set `NEXT_PUBLIC_SOCKET_URL="http://YOUR_IP:3000"`
+4. Access from other devices: `http://YOUR_IP:3000`
 
 ## Project Structure
 
 ```
 ├── app/                    # Next.js App Router
-│   ├── (auth)/            # Authentication routes
-│   ├── (customer)/        # Customer-facing pages
-│   ├── (staff)/           # Staff interface
-│   ├── (admin)/           # Admin dashboard
+│   ├── (admin)/           # Admin route group
+│   ├── (customer)/        # Customer route group
+│   ├── (kitchen)/         # Kitchen route group
+│   ├── (staff)/           # Staff route group
 │   ├── api/               # API routes
-│   └── layout.tsx         # Root layout
+│   └── [pages]           # App pages
 │
-├── components/            # Shared components
+├── components/            # React Components
 │   ├── ui/                # Base UI components
-│   └── shared/            # Reusable components
+│   ├── admin/             # Admin components
+│   ├── customer/          # Customer components
+│   ├── kitchen/           # Kitchen components
+│   ├── menu/              # Menu components
+│   ├── orders/            # Order components
+│   └── [other features]   # Feature components
 │
-├── modules/               # Feature modules
-│   ├── customer/          # Customer module
-│   ├── staff/             # Staff module
-│   ├── kitchen/           # Kitchen module
-│   ├── admin/             # Admin module
-│   └── shared/            # Shared module
+├── core/                  # Core Application Logic
+│   ├── auth/              # Authentication core
+│   └── services/          # Core infrastructure services
 │
-├── core/                  # Core functionality
-│   ├── auth/              # Authentication
-│   ├── database/          # Database utilities
-│   ├── services/          # Core services
-│   └── monitoring/        # Monitoring
+├── lib/                   # Shared Libraries
+│   ├── api/               # API client functions
+│   ├── services/          # Business logic services
+│   ├── utils/             # Utility functions
+│   └── validations/       # Validation schemas
 │
-├── lib/                   # Utilities
+├── docs/                  # Documentation
+│   ├── guides/            # How-to guides
+│   ├── database/          # Database docs
+│   ├── features/         # Feature docs
+│   ├── fixes/             # Bug fixes
+│   ├── phases/           # Phase planning
+│   └── setup/            # Setup guides
+│
 ├── hooks/                 # Custom React hooks
+├── scripts/               # Utility scripts
+├── stores/                # State management
 ├── types/                 # TypeScript types
 └── prisma/                # Prisma schema
 ```
 
+For detailed structure information, see [`docs/STRUCTURE_GUIDE.md`](./docs/STRUCTURE_GUIDE.md).
+
+## Deployment
+
+SmartDiningOS is configured for deployment on Vercel. See the [Deployment Guide](./docs/setup/DEPLOYMENT.md) for detailed instructions.
+
+### Quick Deploy
+
+**Preview Deployment:**
+```bash
+npm run deploy
+```
+
+**Production Deployment:**
+```bash
+npm run deploy:prod
+```
+
+**Using Deployment Script:**
+```powershell
+.\scripts\deploy.ps1 -Environment production
+```
+
+For more deployment options and troubleshooting, see [`docs/setup/DEPLOYMENT.md`](./docs/setup/DEPLOYMENT.md).
+
 ## Available Scripts
 
+### Development
 - `npm run dev` - Start development server
+- `npm run dev:network` - Start development server (network accessible)
+- `npm run dev:setup` - Run setup script (PowerShell)
+
+### Building & Testing
 - `npm run build` - Build for production
 - `npm run start` - Start production server
 - `npm run lint` - Run ESLint
 - `npm run type-check` - Run TypeScript type checking
 - `npm run format` - Format code with Prettier
+- `npm test` - Run tests
+- `npm run test:e2e` - Run end-to-end tests
+
+### Database
 - `npm run db:generate` - Generate Prisma client
 - `npm run db:migrate` - Run database migrations
 - `npm run db:studio` - Open Prisma Studio
-- `npm test` - Run tests
-- `npm run test:e2e` - Run end-to-end tests
+
+### Deployment
+- `npm run deploy` - Deploy to Vercel (preview)
+- `npm run deploy:prod` - Deploy to Vercel (production)
+- `.\scripts\deploy.ps1` - Run deployment script (PowerShell)
 
 ## Development Phases
 
@@ -124,7 +186,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 4. ⏳ **Advanced Features** - Payments, inventory, analytics, WhatsApp
 5. ⏳ **Admin & Advanced** - Admin dashboard, loyalty, recipes
 6. ⏳ **Testing & Optimization** - Tests, performance, security
-7. ⏳ **Deployment** - Production deployment, monitoring, docs
+7. ✅ **Deployment** - Production deployment, monitoring, docs
 
 ## Contributing
 

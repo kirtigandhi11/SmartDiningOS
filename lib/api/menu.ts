@@ -16,6 +16,7 @@ export interface CreateMenuItemRequest {
   dietaryType?: "VEG" | "NON_VEG" | "VEGAN" | "OTHER";
   image?: string;
   available?: boolean;
+  preparationTime?: number;
   restaurantId: string;
 }
 
@@ -27,6 +28,7 @@ export interface UpdateMenuItemRequest {
   dietaryType?: "VEG" | "NON_VEG" | "VEGAN" | "OTHER";
   image?: string;
   available?: boolean;
+  preparationTime?: number | null;
 }
 
 // Fetch menu items

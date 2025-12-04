@@ -1,5 +1,33 @@
 import { Order, OrderStatus } from "@prisma/client";
 
+// Helper function to safely parse JSON responses
+async function safeJsonResponse<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  if (!text) {
+    throw new Error("Empty response from server");
+  }
+  try {
+    return JSON.parse(text) as T;
+  } catch (e) {
+    throw new Error(`Invalid JSON response: ${text.substring(0, 100)}`);
+  }
+}
+
+// Helper function to handle API errors
+async function handleApiError(response: Response): Promise<never> {
+  let errorMessage = `Request failed with status ${response.status}`;
+  try {
+    const text = await response.text();
+    if (text) {
+      const error = JSON.parse(text);
+      errorMessage = error.error || error.message || errorMessage;
+    }
+  } catch (e) {
+    errorMessage = response.statusText || errorMessage;
+  }
+  throw new Error(errorMessage);
+}
+
 export interface CreateOrderRequest {
   items: Array<{
     menuItemId: string;
@@ -10,9 +38,29 @@ export interface CreateOrderRequest {
   restaurantId: string;
   userId?: string;
   specialInstructions?: string;
+  discountAmount?: number;
+  finalAmount?: number;
+  promotionId?: string;
 }
 
-export interface OrderResponse extends Order {
+export interface OrderResponse {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  totalAmount: number;
+  tableId?: string | null;
+  userId?: string | null;
+  restaurantId: string;
+  createdAt: Date;
+  updatedAt: Date;
+  discountAmount: number; // Required in Order model, default 0
+  finalAmount?: number | null;
+  assignedTo?: string | null;
+  estimatedPrepTime?: number | null;
+  estimatedReadyAt?: Date | null;
+  isRushOrder: boolean;
+  isSplitBill: boolean;
+  priority: number;
   items: Array<{
     id: string;
     quantity: number;
@@ -47,11 +95,30 @@ export async function createOrder(
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to create order");
+    await handleApiError(response);
   }
 
-  return response.json();
+  const result = await safeJsonResponse<{ order: OrderResponse }>(response);
+  
+  // Debug logging
+  if (process.env.NODE_ENV === "development") {
+    console.log("Order API response:", result);
+    console.log("Order object:", result.order);
+    console.log("Order ID:", result.order?.id);
+  }
+  
+  // Ensure we return the order object, not the wrapper
+  if (!result.order) {
+    console.error("API response missing 'order' property:", result);
+    throw new Error("Invalid order response from server");
+  }
+  
+  if (!result.order.id) {
+    console.error("Order object missing 'id' property:", result.order);
+    throw new Error("Order created but missing ID");
+  }
+  
+  return result.order; // Extract order from { order: {...} } response
 }
 
 // Get order by ID
@@ -59,11 +126,13 @@ export async function getOrder(id: string): Promise<OrderResponse> {
   const response = await fetch(`/api/orders/${id}`);
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to fetch order");
+    await handleApiError(response);
   }
 
-  const result = await response.json();
+  const result = await safeJsonResponse<{ order: OrderResponse }>(response);
+  if (!result.order) {
+    throw new Error("Invalid response: order not found in response");
+  }
   return result.order;
 }
 
@@ -83,11 +152,10 @@ export async function getOrders(params?: {
   const response = await fetch(`/api/orders?${searchParams.toString()}`);
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to fetch orders");
+    await handleApiError(response);
   }
 
-  return response.json();
+  return safeJsonResponse<{ orders: OrderResponse[] }>(response);
 }
 
 // Update order status
@@ -102,11 +170,165 @@ export async function updateOrderStatus(
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to update order status");
+    await handleApiError(response);
   }
 
-  const data = await response.json();
+  const data = await safeJsonResponse<{ order: OrderResponse }>(response);
+  if (!data.order) {
+    throw new Error("Invalid response: order not found in response");
+  }
   return data.order;
+}
+
+// Confirm order (PENDING → CONFIRMED)
+export async function confirmOrder(id: string): Promise<OrderResponse> {
+  const response = await fetch(`/api/orders/${id}/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  if (!response.ok) {
+    await handleApiError(response);
+  }
+
+  const data = await safeJsonResponse<{ order: OrderResponse }>(response);
+  if (!data.order) {
+    throw new Error("Invalid response: order not found in response");
+  }
+  return data.order;
+}
+
+// Cancel order
+export async function cancelOrder(id: string, reason?: string): Promise<OrderResponse> {
+  const response = await fetch(`/api/orders/${id}/cancel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+
+  if (!response.ok) {
+    await handleApiError(response);
+  }
+
+  const data = await safeJsonResponse<{ order: OrderResponse }>(response);
+  if (!data.order) {
+    throw new Error("Invalid response: order not found in response");
+  }
+  return data.order;
+}
+
+// Mark order as ready (PREPARING → READY)
+export async function markOrderReady(id: string): Promise<OrderResponse> {
+  const response = await fetch(`/api/orders/${id}/ready`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  if (!response.ok) {
+    await handleApiError(response);
+  }
+
+  const data = await safeJsonResponse<{ order: OrderResponse }>(response);
+  if (!data.order) {
+    throw new Error("Invalid response: order not found in response");
+  }
+  return data.order;
+}
+
+// Complete order (SERVED → COMPLETED)
+export async function completeOrder(id: string): Promise<OrderResponse> {
+  const response = await fetch(`/api/orders/${id}/complete`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  if (!response.ok) {
+    await handleApiError(response);
+  }
+
+  const data = await safeJsonResponse<{ order: OrderResponse }>(response);
+  if (!data.order) {
+    throw new Error("Invalid response: order not found in response");
+  }
+  return data.order;
+}
+
+// Modify order
+export async function modifyOrder(
+  id: string,
+  modifications: {
+    items?: Array<{
+      menuItemId: string;
+      quantity: number;
+      specialInstructions?: string;
+    }>;
+    specialInstructions?: string;
+  }
+): Promise<OrderResponse> {
+  const response = await fetch(`/api/orders/${id}/modify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(modifications),
+  });
+
+  if (!response.ok) {
+    await handleApiError(response);
+  }
+
+  const data = await safeJsonResponse<{ order: OrderResponse }>(response);
+  if (!data.order) {
+    throw new Error("Invalid response: order not found in response");
+  }
+  return data.order;
+}
+
+// Get order queue
+export async function getOrderQueue(params?: {
+  restaurantId?: string;
+  status?: OrderStatus;
+}): Promise<{
+  queue: {
+    pending: OrderResponse[];
+    confirmed: OrderResponse[];
+    preparing: OrderResponse[];
+    ready: OrderResponse[];
+    served: OrderResponse[];
+  };
+  total: number;
+  counts: {
+    pending: number;
+    confirmed: number;
+    preparing: number;
+    ready: number;
+    served: number;
+  };
+}> {
+  const searchParams = new URLSearchParams();
+  if (params?.restaurantId) searchParams.set("restaurantId", params.restaurantId);
+  if (params?.status) searchParams.set("status", params.status);
+
+  const response = await fetch(`/api/orders/queue?${searchParams.toString()}`);
+
+  if (!response.ok) {
+    await handleApiError(response);
+  }
+
+  return safeJsonResponse<{
+    queue: {
+      pending: OrderResponse[];
+      confirmed: OrderResponse[];
+      preparing: OrderResponse[];
+      ready: OrderResponse[];
+      served: OrderResponse[];
+    };
+    total: number;
+    counts: {
+      pending: number;
+      confirmed: number;
+      preparing: number;
+      ready: number;
+      served: number;
+    };
+  }>(response);
 }
 

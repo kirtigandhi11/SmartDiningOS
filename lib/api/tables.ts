@@ -1,4 +1,4 @@
-import { Table } from "@prisma/client";
+import { Table, TableStatus } from "@prisma/client";
 
 export interface TableWithRelations extends Omit<Table, 'diningArea'> {
   diningArea?: string | null;
@@ -21,7 +21,7 @@ export interface CreateTableRequest {
 export interface UpdateTableRequest {
   number?: number;
   capacity?: number;
-  status?: "available" | "occupied" | "reserved";
+  status?: TableStatus;
   diningArea?: string;
 }
 
@@ -84,7 +84,7 @@ export async function createTable(data: CreateTableRequest): Promise<{ table: Ta
 // Update table
 export async function updateTable(
   id: string,
-  data: UpdateTableRequest
+  data: UpdateTableRequest & { status?: TableStatus | string }
 ): Promise<{ table: TableWithRelations }> {
   const response = await fetch(`/api/tables/${id}`, {
     method: "PUT",

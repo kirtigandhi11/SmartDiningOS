@@ -90,6 +90,13 @@ export async function POST(request: NextRequest) {
       restaurantId,
       userId,
       specialInstructions,
+      discountAmount,
+      finalAmount,
+      promotionId,
+      deviceFingerprint,
+      paymentMethod,
+      deliveryAddress,
+      paymentDetails,
     } = body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -143,6 +150,29 @@ export async function POST(request: NextRequest) {
     // Generate unique order number
     const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 
+    // Calculate final amount (with discount if applicable)
+    const calculatedDiscountAmount = discountAmount || 0;
+    const calculatedFinalAmount = finalAmount || (totalAmount - calculatedDiscountAmount);
+
+    // Fraud prevention: Validate device fingerprint
+    if (deviceFingerprint) {
+      // Check for suspicious patterns
+      // This is a basic implementation - enhance based on your fraud detection needs
+      const requestHeaders = request.headers;
+      const ipAddress = requestHeaders.get("x-forwarded-for") || requestHeaders.get("x-real-ip") || "unknown";
+      const userAgent = requestHeaders.get("user-agent") || "unknown";
+      
+      // Store fraud check metadata (could be stored in a separate table)
+      // For now, we'll just log it
+      console.log("Order fraud check:", {
+        deviceFingerprint,
+        ipAddress,
+        userAgent,
+        userId,
+        orderAmount: calculatedFinalAmount,
+      });
+    }
+
     // Create order with items
     const order = await prisma.order.create({
       data: {
@@ -151,10 +181,14 @@ export async function POST(request: NextRequest) {
         tableId: tableId || null,
         userId: userId || null,
         totalAmount,
+        discountAmount: calculatedDiscountAmount,
+        finalAmount: calculatedFinalAmount,
         status: OrderStatus.PENDING,
         items: {
           create: orderItems,
         },
+        // Note: Settings field removed from Order schema
+        // Metadata can be stored in order notes or separate table if needed
       },
       include: {
         items: {
@@ -188,8 +222,37 @@ export async function POST(request: NextRequest) {
     if (tableId) {
       await prisma.table.update({
         where: { id: tableId },
-        data: { status: "occupied" },
+        data: { status: "OCCUPIED" },
       });
+    }
+
+    // Track promotion redemption if promotion was applied
+    if (promotionId && calculatedDiscountAmount > 0) {
+      try {
+        const { trackRedemption } = await import("@/core/services/promo-engine.service");
+        const requestHeaders = request.headers;
+        await trackRedemption(
+          promotionId,
+          order.id,
+          userId || undefined,
+          calculatedDiscountAmount,
+          totalAmount,
+          requestHeaders.get("x-forwarded-for") || requestHeaders.get("x-real-ip") || undefined,
+          requestHeaders.get("user-agent") || undefined
+        );
+      } catch (error) {
+        console.error("Error tracking promotion redemption:", error);
+        // Don't fail order creation if redemption tracking fails
+      }
+    }
+
+    // Emit Socket.io event for new order notification (if Socket.io is available)
+    try {
+      const { emitNewOrder } = await import("@/lib/socket/server");
+      emitNewOrder(order.id, restaurantId);
+    } catch (error) {
+      // Socket.io may not be initialized, that's okay
+      console.log("Socket.io not available, skipping new order notification");
     }
 
     return NextResponse.json({ order }, { status: 201 });

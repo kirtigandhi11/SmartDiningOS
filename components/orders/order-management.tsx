@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { OrderStatus } from "@prisma/client";
 import { OrderTracking } from "./order-tracking";
+import { OrderAreaManagement } from "@/components/admin/order-area-management";
+import { formatDateTime } from "@/lib/utils/date";
 import {
   Dialog,
   DialogContent,
@@ -152,8 +154,17 @@ export function OrderManagement({ restaurantId }: OrderManagementProps) {
             ))}
           </select>
           </div>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="h-4 w-4 mr-2" />
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={async () => {
+              // Invalidate queries first, then refetch
+              await queryClient.invalidateQueries({ queryKey: ["orders"] });
+              await refetch();
+            }}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
         </div>
@@ -182,7 +193,7 @@ export function OrderManagement({ restaurantId }: OrderManagementProps) {
                         Order #{order.orderNumber}
                       </CardTitle>
                       <CardDescription>
-                        {new Date(order.createdAt).toLocaleString()} • Table{" "}
+                        {formatDateTime(order.createdAt)} • Table{" "}
                         {order.table?.number || "N/A"} • ₹{order.totalAmount.toFixed(2)}
                       </CardDescription>
                     </div>
@@ -262,7 +273,18 @@ export function OrderManagement({ restaurantId }: OrderManagementProps) {
               View and manage order information
             </DialogDescription>
           </DialogHeader>
-          {selectedOrder && <OrderTracking order={selectedOrder} />}
+          {selectedOrder && (
+            <div className="space-y-4">
+              <OrderTracking order={selectedOrder} />
+              <OrderAreaManagement 
+                orderId={selectedOrder.id} 
+                onUpdate={() => {
+                  refetch();
+                  queryClient.invalidateQueries({ queryKey: ["orders"] });
+                }} 
+              />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

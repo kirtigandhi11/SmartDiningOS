@@ -13,9 +13,14 @@ model User {
   phoneNumber   String?   @unique
   name          String?
   role          UserRole  @default(CUSTOMER)
-  password      String?
+  password      String?   // Encrypted
   emailVerified DateTime?
   phoneVerified Boolean   @default(false)
+  dateOfBirth   DateTime? // For birthday detection
+  // Security fields (encrypted)
+  encryptedCardData String? // Encrypted payment card data (PCI DSS compliant)
+  encryptedSSN      String? // Encrypted SSN if needed
+  fcmToken          String? // Firebase Cloud Messaging token for push notifications
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   admin         Admin?
@@ -23,15 +28,37 @@ model User {
   orders        Order[]
   sessions      Session[]
   staff         Staff?
+  promoRedemptions PromotionRedemption[]
+  refreshTokens RefreshToken[]
+  authAttempts  AuthAttempt[]
+  sessionFingerprints SessionFingerprint[]
+  magicLinks    MagicLinkToken[]
+  orderMessages OrderMessage[]
 }
 
 model Customer {
   id            String   @id @default(cuid())
   userId        String   @unique
   loyaltyPoints Int      @default(0)
+  preferences   CustomerPreferences?
+  occasions     CustomerOccasion[]
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CustomerPreferences {
+  id              String   @id @default(cuid())
+  customerId      String   @unique
+  favoriteItems   Json?    // Array of menu item IDs
+  dietaryRestrictions Json? // Array of dietary types to avoid
+  favoriteCategories Json? // Array of favorite categories
+  priceRange      Json?    // { min: number, max: number }
+  allergies       Json?    // Array of allergy strings
+  spiceLevel      String?  // MILD, MEDIUM, SPICY
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 }
 
 model Staff {
@@ -54,50 +81,56 @@ model Admin {
 }
 
 model Restaurant {
-  id        String      @id @default(cuid())
+  id        String          @id @default(cuid())
   name      String
   address   String?
   phone     String?
   email     String?
   logo      String?
   settings  Json?
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
   inventory Inventory[]
   menuItems MenuItem[]
   orders    Order[]
   staff     Staff[]
   tables    Table[]
+  stations  KitchenStation[]
+  promotions Promotion[]
 }
 
 model Table {
   id           String     @id @default(cuid())
-  number       Int        @unique
+  number       Int
   qrCode       String     @unique
   restaurantId String
   capacity     Int        @default(4)
   status       String     @default("available")
+  diningArea   String?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   orders       Order[]
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  
+  @@unique([number, restaurantId])
 }
 
 model MenuItem {
-  id           String           @id @default(cuid())
+  id           String            @id @default(cuid())
   name         String
   description  String?
   price        Float
   image        String?
   category     String
-  dietaryType  DietaryType      @default(OTHER)
-  available    Boolean          @default(true)
+  dietaryType  DietaryType       @default(OTHER)
+  available    Boolean           @default(true)
   restaurantId String
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
   ingredients  IngredientItem[]
-  restaurant   Restaurant       @relation(fields: [restaurantId], references: [id])
+  restaurant   Restaurant        @relation(fields: [restaurantId], references: [id])
   orderItems   OrderItem[]
+  stations     MenuItemStation[]
 }
 
 model IngredientItem {
@@ -117,9 +150,13 @@ model Order {
   orderNumber  String      @unique
   status       OrderStatus @default(PENDING)
   totalAmount  Float
+  discountAmount Float     @default(0)
+  finalAmount  Float?      // totalAmount - discountAmount (nullable for migration)
   tableId      String?
   userId       String?
   restaurantId String
+  estimatedReadyAt DateTime? // Estimated completion time
+  estimatedPrepTime Int?     // Estimated prep time in minutes
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
@@ -127,6 +164,10 @@ model Order {
   user         User?       @relation(fields: [userId], references: [id])
   items        OrderItem[]
   payment      Payment?
+  promoRedemption PromotionRedemption?
+  messages     OrderMessage[]
+  statusHistory OrderStatusHistory[]
+  attachments  OrderAttachment[]
 }
 
 model OrderItem {
@@ -180,6 +221,83 @@ model Session {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+// Refresh Token for JWT rotation
+model RefreshToken {
+  id           String   @id @default(cuid())
+  token        String   @unique
+  userId       String
+  expiresAt    DateTime
+  revoked      Boolean  @default(false)
+  revokedAt    DateTime?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([token])
+  @@index([userId, revoked])
+  @@index([expiresAt])
+}
+
+// Authentication attempts for rate limiting
+model AuthAttempt {
+  id           String   @id @default(cuid())
+  identifier   String   // email or phoneNumber
+  ipAddress    String
+  userAgent    String?
+  success      Boolean  @default(false)
+  lockedUntil  DateTime? // Lockout until this time
+  attemptCount Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String?
+  
+  @@index([identifier, ipAddress])
+  @@index([lockedUntil])
+  @@index([createdAt])
+}
+
+// Session fingerprinting for device + IP binding
+model SessionFingerprint {
+  id           String   @id @default(cuid())
+  userId       String
+  fingerprint  String   // Hash of device + IP
+  deviceInfo   Json?    // Device details
+  ipAddress    String
+  userAgent    String
+  isActive     Boolean  @default(true)
+  lastUsedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, fingerprint])
+  @@index([userId, isActive])
+  @@index([fingerprint])
+}
+
+// Magic Link tokens for email authentication
+model MagicLinkToken {
+  id           String   @id @default(cuid())
+  token        String   @unique
+  email        String
+  userId       String?
+  expiresAt    DateTime
+  used         Boolean  @default(false)
+  usedAt       DateTime?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([token])
+  @@index([email, used])
+  @@index([expiresAt])
+}
+
 enum UserRole {
   CUSTOMER
   STAFF
@@ -221,4 +339,148 @@ enum DietaryType {
   NON_VEG
   VEGAN
   OTHER
+}
+
+model KitchenStation {
+  id           String            @id @default(cuid())
+  name         String
+  description  String?
+  restaurantId String
+  capacity     Int?              // Maximum concurrent orders
+  isActive     Boolean           @default(true)
+  color        String?           // UI color code
+  icon         String?           // Icon identifier
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  restaurant   Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItems    MenuItemStation[]
+  
+  @@unique([name, restaurantId])
+}
+
+model MenuItemStation {
+  id           String         @id @default(cuid())
+  menuItemId   String
+  stationId    String
+  priority     Int?            @default(0) // Priority within station
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  menuItem     MenuItem       @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  station      KitchenStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  
+  @@unique([menuItemId, stationId])
+}
+
+model OtpVerification {
+  id            String   @id @default(cuid())
+  phoneNumber   String
+  otp           String   // 6-digit OTP
+  expiresAt     DateTime
+  verified      Boolean  @default(false)
+  attempts       Int      @default(0)
+  deliveryMethod OtpDeliveryMethod @default(WHATSAPP)
+  whatsappSent  Boolean  @default(false)
+  voiceCallSent Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@index([phoneNumber, verified])
+  @@index([expiresAt])
+}
+
+enum OtpDeliveryMethod {
+  WHATSAPP
+  SMS
+  VOICE
+}
+
+model Promotion {
+  id              String          @id @default(cuid())
+  code            String?         @unique
+  name            String
+  description     String?
+  type            PromotionType
+  discountType    DiscountType
+  discountValue   Float           // Percentage or fixed amount
+  minOrderAmount  Float?          // Minimum order amount to apply
+  maxDiscount     Float?          // Maximum discount cap
+  startDate       DateTime
+  endDate         DateTime
+  isActive        Boolean         @default(true)
+  usageLimit      Int?            // Total usage limit (null = unlimited)
+  usageCount      Int             @default(0)
+  perUserLimit    Int?            // Per user usage limit
+  occasionType    OccasionType?   // If occasion-based
+  restaurantId    String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  restaurant      Restaurant?     @relation(fields: [restaurantId], references: [id])
+  redemptions     PromotionRedemption[]
+  
+  @@index([code])
+  @@index([restaurantId, isActive])
+  @@index([occasionType, isActive])
+}
+
+model PromotionRedemption {
+  id            String     @id @default(cuid())
+  promotionId   String
+  orderId       String?    @unique
+  userId        String?
+  code          String?
+  discountAmount Float
+  orderAmount   Float
+  redeemedAt    DateTime   @default(now())
+  ipAddress     String?
+  userAgent     String?
+  promotion     Promotion  @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  user          User?      @relation(fields: [userId], references: [id])
+  order         Order?     @relation(fields: [orderId], references: [id])
+  
+  @@index([promotionId])
+  @@index([userId])
+  @@index([orderId])
+  @@index([code])
+}
+
+enum PromotionType {
+  OCCASION      // Birthday, anniversary, holiday
+  SEASONAL      // Seasonal campaigns
+  LOYALTY       // Loyalty program rewards
+  REFERRAL      // Referral bonuses
+  FIRST_ORDER   // First order discount
+  BULK          // Bulk order discounts
+  TIME_BASED    // Time-based (happy hour, off-peak)
+  CUSTOM        // Custom campaigns
+}
+
+enum DiscountType {
+  PERCENTAGE    // Percentage off
+  FIXED         // Fixed amount off
+  FREE_ITEM     // Free item
+  BOGO          // Buy one get one
+}
+
+enum OccasionType {
+  BIRTHDAY
+  ANNIVERSARY
+  HOLIDAY
+  FESTIVAL
+  SEASONAL
+  CUSTOMER_MILESTONE
+}
+
+model CustomerOccasion {
+  id            String        @id @default(cuid())
+  customerId    String
+  occasionType  OccasionType
+  date          DateTime      // Date of the occasion
+  isRecurring   Boolean       @default(true)
+  metadata      Json?         // Additional data (e.g., which holiday)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  
+  @@index([customerId, occasionType])
+  @@index([date])
 }

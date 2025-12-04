@@ -12,7 +12,7 @@ export async function PUT(
   try {
     const session = await getServerSession(authOptions);
     const body = await request.json();
-    const { status } = body;
+    const { status, estimatedReadyAt, estimatedPrepTime, notes } = body;
 
     if (!status || !Object.values(OrderStatus).includes(status)) {
       return NextResponse.json(
@@ -44,9 +44,14 @@ export async function PUT(
       }
     }
 
+    // Update order
     const updatedOrder = await prisma.order.update({
       where: { id: params.id },
-      data: { status: status as OrderStatus },
+      data: {
+        status: status as OrderStatus,
+        estimatedReadyAt: estimatedReadyAt ? new Date(estimatedReadyAt) : undefined,
+        estimatedPrepTime: estimatedPrepTime ? parseInt(estimatedPrepTime) : undefined,
+      },
       include: {
         items: {
           include: {
@@ -68,6 +73,16 @@ export async function PUT(
       },
     });
 
+    // Create status history entry
+    await prisma.orderStatusHistory.create({
+      data: {
+        orderId: params.id,
+        status: status as OrderStatus,
+        changedBy: userId,
+        notes: notes || null,
+      },
+    });
+
     // If order is completed or cancelled, update table status
     if (
       (status === OrderStatus.COMPLETED || status === OrderStatus.CANCELLED) &&
@@ -86,9 +101,47 @@ export async function PUT(
       if (activeOrders === 0) {
         await prisma.table.update({
           where: { id: order.tableId },
-          data: { status: "available" },
+          data: { status: "AVAILABLE" },
         });
       }
+    }
+
+    // Emit Socket.io event for real-time updates with enhanced data
+    try {
+      const { emitOrderUpdate } = await import("@/lib/socket/server");
+      emitOrderUpdate(updatedOrder.id, status, order.restaurantId, {
+        order: updatedOrder,
+        estimatedReadyAt: updatedOrder.estimatedReadyAt || undefined,
+        estimatedPrepTime: updatedOrder.estimatedPrepTime || undefined,
+        changedBy: userId,
+        notes: notes || undefined,
+      });
+    } catch (error) {
+      // Socket.io may not be initialized, that's okay
+      console.log("Socket.io not available, skipping real-time update");
+    }
+
+    // Send push notification if user has FCM token
+    try {
+      if (order.userId) {
+        const user = await prisma.user.findUnique({
+          where: { id: order.userId },
+          select: { fcmToken: true },
+        });
+        
+        if (user?.fcmToken) {
+          const { sendOrderStatusNotification } = await import("@/core/services/fcm.service");
+          await sendOrderStatusNotification(
+            user.fcmToken,
+            order.orderNumber,
+            status,
+            order.id
+          );
+        }
+      }
+    } catch (error) {
+      console.error("Failed to send push notification:", error);
+      // Don't fail the request if notification fails
     }
 
     return NextResponse.json({ order: updatedOrder });

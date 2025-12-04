@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MenuList } from "./menu-list";
 import { MenuForm } from "./menu-form";
 import { Button } from "@/components/ui/button";
 import { Plus, X, Trash2 } from "lucide-react";
+import { AdminActionBar } from "@/components/admin/admin-action-bar";
 import {
   Card,
   CardContent,
@@ -31,9 +32,10 @@ import {
 
 interface MenuManagementProps {
   restaurantId: string;
+  restaurantName?: string;
 }
 
-export function MenuManagement({ restaurantId }: MenuManagementProps) {
+export function MenuManagement({ restaurantId, restaurantName }: MenuManagementProps) {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -133,6 +135,41 @@ export function MenuManagement({ restaurantId }: MenuManagementProps) {
 
   return (
     <div className="space-y-6">
+      {/* Action Bar */}
+      {!showForm && (
+        <AdminActionBar
+          title="Menu Management"
+          description={restaurantName ? `Manage menu items for ${restaurantName}` : undefined}
+          primaryAction={{
+            label: "Add Menu Item",
+            icon: Plus,
+            onClick: handleCreate,
+          }}
+          secondaryActions={[
+            ...(selectedItems.length > 0
+              ? [
+                  {
+                    label: "Clear Selection",
+                    onClick: () => setSelectedItems([]),
+                    variant: "outline" as const,
+                  },
+                  {
+                    label: "Delete Selected",
+                    icon: Trash2,
+                    onClick: handleBulkDelete,
+                    variant: "destructive" as const,
+                  },
+                ]
+              : []),
+          ]}
+          showRefresh={true}
+          onRefresh={() => {
+            queryClient.invalidateQueries({ queryKey: ["menu-items"] });
+            queryClient.invalidateQueries({ queryKey: ["categories"] });
+          }}
+        />
+      )}
+
       {/* Bulk Actions Bar */}
       {selectedItems.length > 0 && !showForm && (
         <Card className="bg-primary/5 border-primary/20">
@@ -164,7 +201,7 @@ export function MenuManagement({ restaurantId }: MenuManagementProps) {
         </Card>
       )}
 
-      {showForm ? (
+      {showForm && (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -192,13 +229,6 @@ export function MenuManagement({ restaurantId }: MenuManagementProps) {
             />
           </CardContent>
         </Card>
-      ) : (
-        <div className="flex justify-end">
-          <Button onClick={handleCreate} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Add Menu Item
-          </Button>
-        </div>
       )}
 
       <MenuList

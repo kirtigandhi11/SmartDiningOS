@@ -13,6 +13,7 @@ const createMenuItemSchema = z.object({
   dietaryType: z.enum(["VEG", "NON_VEG", "VEGAN", "OTHER"]).default("OTHER"),
   image: z.string().url().optional().or(z.literal("")),
   available: z.boolean().default(true),
+  preparationTime: z.number().int().positive().optional(), // Preparation time in minutes
   restaurantId: z.string().cuid(),
 });
 
@@ -107,6 +108,15 @@ export async function POST(req: NextRequest) {
     const menuItem = await prisma.menuItem.create({
       data: createData,
     });
+
+    // Emit real-time update via Socket.io
+    try {
+      const { emitMenuItemUpdate } = await import("@/lib/services/menu-socket");
+      emitMenuItemUpdate(validatedData.restaurantId, menuItem);
+    } catch (error) {
+      // Socket.io not initialized, continue silently
+      console.debug("Socket.io not available for menu update");
+    }
 
     return NextResponse.json(menuItem, { status: 201 });
   } catch (error) {

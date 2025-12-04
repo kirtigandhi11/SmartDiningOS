@@ -7,7 +7,10 @@ import { fetchTables, createTable, updateTable, deleteTable, generateTableQR, fe
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, QrCode, Trash2, Loader2, RefreshCw, X, Edit, Check, XCircle, Clock } from "lucide-react";
+import { Plus, QrCode, Trash2, Loader2, RefreshCw, X, Edit, Check, XCircle, Clock, UtensilsCrossed } from "lucide-react";
+import { motion } from "framer-motion";
+import { TableStatus } from "@prisma/client";
+import { AdminActionBar } from "@/components/admin/admin-action-bar";
 import { Table } from "@prisma/client";
 import { TableWithRelations } from "@/lib/api/tables";
 import { QRDisplay } from "@/components/qr/qr-display";
@@ -23,9 +26,10 @@ import {
 
 interface TableManagementProps {
   restaurantId: string;
+  restaurantName?: string;
 }
 
-export function TableManagement({ restaurantId }: TableManagementProps) {
+export function TableManagement({ restaurantId, restaurantName }: TableManagementProps) {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editingTable, setEditingTable] = useState<TableWithRelations | null>(null);
@@ -72,7 +76,7 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: { number?: number; capacity?: number; status?: "available" | "occupied" | "reserved"; diningArea?: string } }) =>
+    mutationFn: ({ id, data }: { id: string; data: { number?: number; capacity?: number; status?: TableStatus; diningArea?: string } }) =>
       updateTable(id, data),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["tables"] });
@@ -86,7 +90,7 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
   });
 
   const statusUpdateMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: "available" | "occupied" | "reserved" }) =>
+    mutationFn: ({ id, status }: { id: string; status: TableStatus }) =>
       updateTable(id, { status }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tables"] });
@@ -152,7 +156,7 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
     }
   };
 
-  const handleQuickStatusUpdate = (tableId: string, status: "available" | "occupied" | "reserved") => {
+  const handleQuickStatusUpdate = (tableId: string, status: TableStatus) => {
     statusUpdateMutation.mutate({ id: tableId, status });
   };
 
@@ -161,18 +165,25 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin" />
+        <div className="relative">
+          <Loader2 className="h-8 w-8 animate-spin text-terracotta" />
+          <div className="absolute inset-0 h-8 w-8 animate-ping opacity-20">
+            <Loader2 className="h-8 w-8 text-terracotta" />
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       {qrData && qrTableId && (
-        <Card>
-          <CardHeader>
+        <Card className="glass border-white/20 shadow-modern-lg animate-scale-in">
+          <CardHeader className="bg-gradient-to-r from-terracotta/5 to-transparent border-b border-white/10">
             <div className="flex items-center justify-between">
-              <CardTitle>QR Code - Table {qrData.table.number}</CardTitle>
+              <CardTitle className="text-xl font-bold bg-gradient-to-r from-charcoal to-charcoal/80 bg-clip-text text-transparent">
+                QR Code - Table {qrData.table.number}
+              </CardTitle>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -216,7 +227,7 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
                 id: editingTable.id,
                 data: { 
                   capacity: data.capacity, 
-                  status: data.status as "available" | "occupied" | "reserved", 
+                  status: data.status as TableStatus | undefined, 
                   diningArea: data.diningArea 
                 },
               });
@@ -231,14 +242,37 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
           isLoading={createMutation.isPending || updateMutation.isPending}
         />
       ) : (
-        <div className="flex justify-between items-center">
+        <>
+          <AdminActionBar
+            title="Table Management"
+            description={restaurantName ? `Manage tables for ${restaurantName}` : undefined}
+            primaryAction={{
+              label: "Add Table",
+              icon: Plus,
+              onClick: () => setShowForm(true),
+            }}
+            secondaryActions={[
+              ...(diningAreas.length > 0
+                ? diningAreas.map((area) => ({
+                    label: area,
+                    onClick: () => setSelectedDiningArea(area),
+                    variant: selectedDiningArea === area ? ("default" as const) : ("outline" as const),
+                  }))
+                : []),
+            ]}
+            showRefresh={true}
+            onRefresh={() => {
+              queryClient.invalidateQueries({ queryKey: ["tables"] });
+            }}
+          />
           {/* Dining Area Filter */}
           {diningAreas.length > 0 && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-medium">Filter:</span>
+            <div className="flex items-center gap-2 flex-wrap p-3 rounded-lg glass border border-white/10">
+              <span className="text-sm font-semibold text-charcoal/80">Filter by Area:</span>
               <Button
                 variant={selectedDiningArea === "all" ? "default" : "outline"}
                 size="sm"
+                className={selectedDiningArea === "all" ? "shadow-sm" : "border-white/20"}
                 onClick={() => setSelectedDiningArea("all")}
               >
                 All Areas
@@ -248,6 +282,7 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
                   key={area}
                   variant={selectedDiningArea === area ? "default" : "outline"}
                   size="sm"
+                  className={selectedDiningArea === area ? "shadow-sm" : "border-white/20"}
                   onClick={() => setSelectedDiningArea(area)}
                 >
                   {area}
@@ -255,50 +290,56 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
               ))}
             </div>
           )}
-          <Button onClick={() => setShowForm(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Add Table
-          </Button>
-        </div>
+        </>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {tables.map((table) => (
-          <Card key={table.id}>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Table {table.number}</CardTitle>
-                <Badge
-                  variant={
-                    table.status === "available"
-                      ? "default"
-                      : table.status === "occupied"
-                      ? "destructive"
-                      : "secondary"
-                  }
-                >
-                  {table.status}
-                </Badge>
-              </div>
-              <CardDescription>
-                Capacity: {table.capacity} seats
-                {(table as any).diningArea && (
-                  <> • {(table as any).diningArea}</>
-                )}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="text-sm text-muted-foreground">
-                Active Orders: {table._count.orders}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {tables.map((table, index) => (
+          <motion.div
+            key={table.id}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: index * 0.05 }}
+          >
+            <Card className="group glass border-white/20 shadow-modern hover:shadow-modern-lg transition-all duration-300 hover:-translate-y-1 cursor-pointer">
+              <CardHeader className="bg-gradient-to-r from-terracotta/5 via-transparent to-transparent border-b border-white/10 pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg font-bold bg-gradient-to-r from-charcoal to-charcoal/80 bg-clip-text text-transparent">
+                    Table {table.number}
+                  </CardTitle>
+                  <Badge
+                    variant={
+                      table.status === TableStatus.AVAILABLE
+                        ? "default"
+                        : table.status === TableStatus.OCCUPIED
+                        ? "destructive"
+                        : "secondary"
+                    }
+                    className="shadow-sm"
+                  >
+                    {table.status}
+                  </Badge>
+                </div>
+                <CardDescription className="text-xs mt-1.5">
+                  <span className="font-medium">Capacity:</span> {table.capacity} seats
+                  {(table as any).diningArea && (
+                    <> • <span className="text-terracotta/80">{(table as any).diningArea}</span></>
+                  )}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-4">
+              <div className="flex items-center justify-between p-2 rounded-lg bg-gradient-to-r from-sand/50 to-transparent">
+                <span className="text-xs font-medium text-muted-foreground">Active Orders</span>
+                <span className="text-sm font-bold text-terracotta">{table._count.orders}</span>
               </div>
               
               {/* Quick Status Actions */}
-              <div className="flex gap-1 pb-2 border-b">
+              <div className="flex gap-1 pb-2 border-b border-white/10">
                 <Button
-                  variant={table.status === "available" ? "default" : "outline"}
+                  variant={table.status === TableStatus.AVAILABLE ? "default" : "outline"}
                   size="sm"
                   className="flex-1 text-xs"
-                  onClick={() => handleQuickStatusUpdate(table.id, "available")}
+                  onClick={() => handleQuickStatusUpdate(table.id, TableStatus.AVAILABLE)}
                   disabled={statusUpdateMutation.isPending}
                   title="Mark as Available"
                 >
@@ -306,10 +347,10 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
                   Available
                 </Button>
                 <Button
-                  variant={table.status === "occupied" ? "destructive" : "outline"}
+                  variant={table.status === TableStatus.OCCUPIED ? "destructive" : "outline"}
                   size="sm"
                   className="flex-1 text-xs"
-                  onClick={() => handleQuickStatusUpdate(table.id, "occupied")}
+                  onClick={() => handleQuickStatusUpdate(table.id, TableStatus.OCCUPIED)}
                   disabled={statusUpdateMutation.isPending}
                   title="Mark as Occupied"
                 >
@@ -317,10 +358,10 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
                   Occupied
                 </Button>
                 <Button
-                  variant={table.status === "reserved" ? "secondary" : "outline"}
+                  variant={table.status === TableStatus.RESERVED ? "secondary" : "outline"}
                   size="sm"
                   className="flex-1 text-xs"
-                  onClick={() => handleQuickStatusUpdate(table.id, "reserved")}
+                  onClick={() => handleQuickStatusUpdate(table.id, TableStatus.RESERVED)}
                   disabled={statusUpdateMutation.isPending}
                   title="Mark as Reserved"
                 >
@@ -330,26 +371,27 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex gap-2">
+              <div className="flex gap-2 pt-1">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="flex-1"
+                  className="flex-1 border-white/20 hover:bg-terracotta/10 hover:border-terracotta/30 transition-all group/btn"
                   onClick={() => handleGenerateQR(table.id)}
                   disabled={qrMutation.isPending && qrTableId === table.id}
                 >
                   {qrMutation.isPending && qrTableId === table.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin text-terracotta" />
                   ) : (
                     <>
-                      <QrCode className="h-4 w-4 mr-2" />
-                      QR Code
+                      <QrCode className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform" />
+                      <span className="text-xs font-medium">QR Code</span>
                     </>
                   )}
                 </Button>
                 <Button
                   variant="outline"
                   size="icon"
+                  className="border-white/20 hover:bg-blue-50 hover:border-blue-200 transition-all"
                   onClick={() => handleEdit(table.id)}
                   disabled={updateMutation.isPending}
                   title="Edit table"
@@ -359,6 +401,7 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
                 <Button
                   variant="outline"
                   size="icon"
+                  className="border-white/20 hover:bg-red-50 hover:border-red-200 transition-all"
                   onClick={() => handleDelete(table.id)}
                   disabled={deleteMutation.isPending}
                   title="Delete table"
@@ -367,14 +410,30 @@ export function TableManagement({ restaurantId }: TableManagementProps) {
                 </Button>
               </div>
             </CardContent>
-          </Card>
+            </Card>
+          </motion.div>
         ))}
       </div>
 
       {tables.length === 0 && (
-        <Card>
-          <CardContent className="pt-6 text-center text-muted-foreground">
-            No tables found. Create your first table to get started.
+        <Card className="glass border-white/20 shadow-modern">
+          <CardContent className="pt-12 pb-12 text-center">
+            <div className="flex flex-col items-center gap-4">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-terracotta/20 to-terracotta/10 flex items-center justify-center">
+                <UtensilsCrossed className="h-8 w-8 text-terracotta/60" />
+              </div>
+              <div>
+                <p className="text-lg font-semibold text-charcoal mb-1">No tables found</p>
+                <p className="text-sm text-muted-foreground">Create your first table to get started</p>
+              </div>
+              <Button
+                onClick={() => setShowForm(true)}
+                className="mt-2"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Table
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}
