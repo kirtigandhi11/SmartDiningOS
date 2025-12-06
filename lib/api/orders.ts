@@ -1,4 +1,5 @@
 import { Order, OrderStatus } from "@prisma/client";
+import { handleFetchError } from "@/lib/utils/fetch-error-handler";
 
 // Helper function to safely parse JSON responses
 async function safeJsonResponse<T>(response: Response): Promise<T> {
@@ -88,52 +89,60 @@ export interface OrderResponse {
 export async function createOrder(
   data: CreateOrderRequest
 ): Promise<OrderResponse> {
-  const response = await fetch("/api/orders", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
+  try {
+    const response = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
 
-  if (!response.ok) {
-    await handleApiError(response);
-  }
+    if (!response.ok) {
+      await handleApiError(response);
+    }
 
-  const result = await safeJsonResponse<{ order: OrderResponse }>(response);
-  
-  // Debug logging
-  if (process.env.NODE_ENV === "development") {
-    console.log("Order API response:", result);
-    console.log("Order object:", result.order);
-    console.log("Order ID:", result.order?.id);
+    const result = await safeJsonResponse<{ order: OrderResponse }>(response);
+    
+    // Debug logging
+    if (process.env.NODE_ENV === "development") {
+      console.log("Order API response:", result);
+      console.log("Order object:", result.order);
+      console.log("Order ID:", result.order?.id);
+    }
+    
+    // Ensure we return the order object, not the wrapper
+    if (!result.order) {
+      console.error("API response missing 'order' property:", result);
+      throw new Error("Invalid order response from server");
+    }
+    
+    if (!result.order.id) {
+      console.error("Order object missing 'id' property:", result.order);
+      throw new Error("Order created but missing ID");
+    }
+    
+    return result.order; // Extract order from { order: {...} } response
+  } catch (error) {
+    return handleFetchError(error, "Failed to create order");
   }
-  
-  // Ensure we return the order object, not the wrapper
-  if (!result.order) {
-    console.error("API response missing 'order' property:", result);
-    throw new Error("Invalid order response from server");
-  }
-  
-  if (!result.order.id) {
-    console.error("Order object missing 'id' property:", result.order);
-    throw new Error("Order created but missing ID");
-  }
-  
-  return result.order; // Extract order from { order: {...} } response
 }
 
 // Get order by ID
 export async function getOrder(id: string): Promise<OrderResponse> {
-  const response = await fetch(`/api/orders/${id}`);
+  try {
+    const response = await fetch(`/api/orders/${id}`);
 
-  if (!response.ok) {
-    await handleApiError(response);
-  }
+    if (!response.ok) {
+      await handleApiError(response);
+    }
 
-  const result = await safeJsonResponse<{ order: OrderResponse }>(response);
-  if (!result.order) {
-    throw new Error("Invalid response: order not found in response");
+    const result = await safeJsonResponse<{ order: OrderResponse }>(response);
+    if (!result.order) {
+      throw new Error("Invalid response: order not found in response");
+    }
+    return result.order;
+  } catch (error) {
+    return handleFetchError(error, "Failed to fetch order");
   }
-  return result.order;
 }
 
 // Get orders
@@ -143,19 +152,23 @@ export async function getOrders(params?: {
   status?: OrderStatus;
   userId?: string;
 }): Promise<{ orders: OrderResponse[] }> {
-  const searchParams = new URLSearchParams();
-  if (params?.tableId) searchParams.set("tableId", params.tableId);
-  if (params?.restaurantId) searchParams.set("restaurantId", params.restaurantId);
-  if (params?.status) searchParams.set("status", params.status);
-  if (params?.userId) searchParams.set("userId", params.userId);
+  try {
+    const searchParams = new URLSearchParams();
+    if (params?.tableId) searchParams.set("tableId", params.tableId);
+    if (params?.restaurantId) searchParams.set("restaurantId", params.restaurantId);
+    if (params?.status) searchParams.set("status", params.status);
+    if (params?.userId) searchParams.set("userId", params.userId);
 
-  const response = await fetch(`/api/orders?${searchParams.toString()}`);
+    const response = await fetch(`/api/orders?${searchParams.toString()}`);
 
-  if (!response.ok) {
-    await handleApiError(response);
+    if (!response.ok) {
+      await handleApiError(response);
+    }
+
+    return safeJsonResponse<{ orders: OrderResponse[] }>(response);
+  } catch (error) {
+    return handleFetchError(error, "Failed to fetch orders");
   }
-
-  return safeJsonResponse<{ orders: OrderResponse[] }>(response);
 }
 
 // Update order status
