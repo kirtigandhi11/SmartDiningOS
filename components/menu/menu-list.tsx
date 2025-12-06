@@ -76,24 +76,30 @@ export function MenuList({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Search and Filters */}
-      <div className="space-y-4">
+    <div className="space-y-8 md:space-y-12">
+      {/* Search and Filters - Modernist spacing */}
+      <div className="space-y-6">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-charcoal/40" />
           <Input
+            id="menu-search"
+            name="menu-search"
             placeholder="Search menu items..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="pl-12 h-12 text-base bg-white border-charcoal/10"
           />
         </div>
-        <div className="space-y-2">
-          <CategorySelector
-            restaurantId={restaurantId}
-            selectedCategory={selectedCategory}
-            onCategoryChange={setSelectedCategory}
-          />
+        <div className="space-y-4">
+          <div className="bg-muted/50 rounded-lg p-4 border border-border">
+            <CategorySelector
+              restaurantId={restaurantId}
+              selectedCategory={selectedCategory}
+              onCategoryChange={setSelectedCategory}
+              variant="default"
+              showLabel={true}
+            />
+          </div>
           <DietarySelector
             selectedDietaryType={selectedDietaryType}
             onDietaryTypeChange={setSelectedDietaryType}
@@ -136,8 +142,8 @@ export function MenuList({
               </div>
             </div>
           )}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredItems.map((item) => (
+          <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filteredItems.map((item, index) => (
               <MenuItemCard
                 key={item.id}
                 item={item}
@@ -161,6 +167,7 @@ export function MenuList({
                       }
                     : undefined
                 }
+                priority={index < 4 && item.image !== null}
               />
             ))}
           </div>

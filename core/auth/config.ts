@@ -152,8 +152,9 @@ export const authOptions: NextAuthOptions = {
         sameSite: "lax",
         path: "/",
         secure: process.env.NODE_ENV === "production",
-        // Allow cookies on network IPs in development
-        domain: process.env.NODE_ENV === "production" ? undefined : undefined,
+        // Allow cookies on network IPs in development by not setting domain
+        // In production, also undefined to use default domain behavior
+        domain: undefined,
         maxAge: 30 * 24 * 60 * 60, // 30 days
       },
     },
@@ -164,7 +165,8 @@ export const authOptions: NextAuthOptions = {
         sameSite: "lax",
         path: "/",
         secure: process.env.NODE_ENV === "production",
-        domain: process.env.NODE_ENV === "production" ? undefined : undefined,
+        // Allow cookies on network IPs in development
+        domain: undefined,
         maxAge: 60 * 60, // 1 hour
       },
     },
@@ -175,7 +177,8 @@ export const authOptions: NextAuthOptions = {
         sameSite: "lax",
         path: "/",
         secure: process.env.NODE_ENV === "production",
-        domain: process.env.NODE_ENV === "production" ? undefined : undefined,
+        // Allow cookies on network IPs in development
+        domain: undefined,
         maxAge: 60 * 60, // 1 hour
       },
     },

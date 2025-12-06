@@ -22,9 +22,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     const isChecked = Boolean(checked);
     const baseClassName = cn(
       "peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50",
-      isChecked 
-        ? "bg-terracotta shadow-micro" 
-        : "bg-charcoal/10 hover:bg-charcoal/15",
+      isChecked ? "bg-terracotta shadow-micro" : "bg-charcoal/10 hover:bg-charcoal/15",
       className
     );
     
@@ -43,7 +41,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         >
           <span
             className={cn(
-              "pointer-events-none block h-4 w-4 rounded-full bg-white shadow-md ring-0 transition-all duration-300 translate-x-5"
+              "pointer-events-none block h-5 w-5 rounded-full bg-white shadow-soft ring-0 transition-all duration-300 translate-x-5"
             )}
           />
         </button>
@@ -64,7 +62,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       >
         <span
           className={cn(
-            "pointer-events-none block h-4 w-4 rounded-full bg-white shadow-md ring-0 transition-all duration-300 translate-x-0.5"
+            "pointer-events-none block h-5 w-5 rounded-full bg-white shadow-micro ring-0 transition-all duration-300 translate-x-0"
           )}
         />
       </button>

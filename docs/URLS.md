@@ -11,6 +11,8 @@
 
 ## 👤 Admin Routes (Requires ADMIN role)
 
+**⚠️ Important**: Routes in `(admin)` route group don't add `/admin` prefix to URLs!
+
 ### Dashboard
 - **`/dashboard`** - Admin Dashboard
   - Revenue statistics (today, week, month)
@@ -29,7 +31,7 @@
   - Manage restaurant settings (currency, timezone, logo)
 
 ### Menu Management (Intelligent Menu System)
-- **`/admin/menu`** - Menu Management Dashboard
+- **`/menu`** - Menu Management Dashboard
   - View all menu items with real-time updates
   - Create, edit, and delete menu items
   - **Set preparation time** for each menu item (in minutes)
@@ -42,7 +44,7 @@
   - Image lazy loading
 
 ### Table Management
-- **`/admin/tables`** - Table Management Dashboard
+- **`/tables`** - Table Management Dashboard
   - View all tables
   - Create new tables
   - Generate QR codes for tables
@@ -50,7 +52,7 @@
   - View table status (available/occupied/reserved)
 
 ### Kitchen Station Management
-- **`/admin/stations`** - Kitchen Station Management
+- **`/stations`** - Kitchen Station Management
   - View all kitchen stations with categories
   - Create new stations with category selection
   - Edit station details
@@ -62,7 +64,7 @@
   - Accessible to ADMIN and STAFF roles
 
 ### Order Management
-- **`/admin/orders`** - Order Management Dashboard
+- **`/orders`** - Order Management Dashboard
   - View all orders
   - Filter orders by status, table, or date
   - Update order status
@@ -77,7 +79,7 @@
   - Accessible to ADMIN, STAFF, and KITCHEN roles
 
 ### Settings
-- **`/admin/settings`** - Admin Settings Page
+- **`/settings`** - Admin Settings Page
   - General settings (restaurant info, address, contact)
   - Financial settings (tax rate, service charge)
   - Notification preferences
@@ -508,7 +510,7 @@ Routes are protected by middleware based on user roles:
 ## 💳 Payment Routes
 
 ### Payment Management
-- **`/admin/payments`** - Payment Management Dashboard (Admin)
+- **`/payments`** - Payment Management Dashboard (Admin)
   - View payment history
   - Process refunds
   - Payment transaction details
@@ -535,7 +537,7 @@ Routes are protected by middleware based on user roles:
 ## 📊 Inventory & Analytics Routes
 
 ### Inventory Management
-- **`/admin/inventory`** - Inventory Management Dashboard (Admin)
+- **`/inventory`** - Inventory Management Dashboard (Admin)
   - View all inventory items
   - Low stock alerts
   - Create/edit inventory items
@@ -543,7 +545,7 @@ Routes are protected by middleware based on user roles:
   - Inventory history
 
 ### Analytics Dashboard
-- **`/admin/analytics`** - Analytics Dashboard (Admin)
+- **`/analytics`** - Analytics Dashboard (Admin)
   - Revenue analytics with charts
   - Order trends visualization
   - Menu performance metrics

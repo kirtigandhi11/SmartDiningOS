@@ -145,8 +145,8 @@ export function MenuManagement({ restaurantId, restaurantName }: MenuManagementP
             icon: Plus,
             onClick: handleCreate,
           }}
-          secondaryActions={[
-            ...(selectedItems.length > 0
+          secondaryActions={
+            selectedItems.length > 0
               ? [
                   {
                     label: "Clear Selection",
@@ -160,8 +160,8 @@ export function MenuManagement({ restaurantId, restaurantName }: MenuManagementP
                     variant: "destructive" as const,
                   },
                 ]
-              : []),
-          ]}
+              : []
+          }
           showRefresh={true}
           onRefresh={() => {
             queryClient.invalidateQueries({ queryKey: ["menu-items"] });

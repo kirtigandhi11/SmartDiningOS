@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -113,9 +114,13 @@ export function ImageUpload({ value, onChange, label = "Image" }: ImageUploadPro
         <input
           ref={fileInputRef}
           type="file"
+          id="image-upload-input"
+          name="image-upload"
           accept="image/*"
           onChange={handleFileSelect}
           className="hidden"
+          aria-label="Upload image file"
+          title="Upload image file"
         />
         {preview && (
           <Button
@@ -133,14 +138,36 @@ export function ImageUpload({ value, onChange, label = "Image" }: ImageUploadPro
       {/* Preview */}
       {preview && (
         <div className="relative w-full h-48 bg-muted rounded-md overflow-hidden border">
-          <img
-            src={preview}
-            alt="Preview"
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-            }}
-          />
+          {preview.startsWith("data:") || preview.startsWith("blob:") ? (
+            // Use regular img for data URLs and blob URLs (FileReader previews)
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={preview}
+              alt="Preview"
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = "none";
+              }}
+            />
+          ) : (
+            // Use Next.js Image for regular URLs
+            <Image
+              src={preview}
+              alt="Preview"
+              fill
+              className="object-cover"
+              sizes="(max-width: 768px) 100vw, 400px"
+              unoptimized={
+                // Unoptimize for:
+                // 1. Local uploads (/uploads/)
+                // 2. HTTP URLs (not HTTPS - Next.js requires HTTPS for external images)
+                // 3. Any URL that doesn't start with / (relative) or https://
+                preview.startsWith("/uploads/") ||
+                preview.startsWith("http://") ||
+                (!preview.startsWith("/") && !preview.startsWith("https://"))
+              }
+            />
+          )}
         </div>
       )}
 
@@ -151,6 +178,7 @@ export function ImageUpload({ value, onChange, label = "Image" }: ImageUploadPro
         </Label>
         <Input
           id="image-url"
+          name="image-url"
           type="url"
           value={value || ""}
           onChange={(e) => {

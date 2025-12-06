@@ -277,7 +277,8 @@ export function OrderManagement({ restaurantId }: OrderManagementProps) {
             <div className="space-y-4">
               <OrderTracking order={selectedOrder} />
               <OrderAreaManagement 
-                orderId={selectedOrder.id} 
+                orderId={selectedOrder.id}
+                restaurantId={restaurantId}
                 onUpdate={() => {
                   refetch();
                   queryClient.invalidateQueries({ queryKey: ["orders"] });

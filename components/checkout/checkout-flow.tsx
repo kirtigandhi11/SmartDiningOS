@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { OtpVerification } from "@/components/auth/otp-verification";
 import { Cart } from "@/components/cart/cart";
@@ -41,6 +41,7 @@ export function CheckoutFlow({
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "CARD">("UPI");
   const [discountResult, setDiscountResult] = useState<any>(null);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [promoCode, setPromoCode] = useState("");
 
   const { items, getTotal, clearCart } = useCartStore();
 
@@ -75,12 +76,21 @@ export function CheckoutFlow({
       specialInstructions: item.specialInstructions || specialRequests,
     }));
 
-    orderMutation.mutate({
+    const orderData: any = {
       items: orderItems,
       tableId,
       restaurantId,
       userId: userId || undefined,
-    });
+    };
+
+    // Include discount information if promotion was applied
+    if (discountResult?.applicable) {
+      orderData.discountAmount = discountResult.discountAmount;
+      orderData.finalAmount = discountResult.finalAmount;
+      orderData.promotionId = discountResult.promotionId;
+    }
+
+    orderMutation.mutate(orderData);
   };
 
   const handleOtpVerified = (verifiedUserId: string, verifiedPhone: string) => {
@@ -92,7 +102,7 @@ export function CheckoutFlow({
   };
 
   // Check for applicable promotions
-  const checkPromotions = async (userId?: string) => {
+  const checkPromotions = async (userId?: string, code?: string) => {
     try {
       const response = await fetch("/api/promotions/apply", {
         method: "POST",
@@ -102,6 +112,7 @@ export function CheckoutFlow({
           restaurantId,
           userId,
           tableId,
+          promoCode: code || promoCode || undefined,
         }),
       });
 
@@ -113,21 +124,42 @@ export function CheckoutFlow({
           setTimeout(() => setShowCelebration(false), 2000);
         }
         toast.success(result.message || "Promotion applied!");
+      } else if (code || promoCode) {
+        // Only show error if user manually entered a code
+        toast.error(result.message || "Invalid or expired promo code");
       }
     } catch (error) {
       console.error("Error checking promotions:", error);
+      if (code || promoCode) {
+        toast.error("Failed to apply promo code");
+      }
     }
   };
 
-  // Check promotions when cart step loads
+  const handleApplyPromoCode = () => {
+    if (promoCode.trim()) {
+      checkPromotions(userId || undefined, promoCode.trim());
+    }
+  };
+
+  // Check promotions when cart step loads or when user is authenticated
   useEffect(() => {
     if (step === "cart" && items.length > 0) {
       checkPromotions(userId || undefined);
     }
-  }, [step, items.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, items.length, userId]);
 
   return (
     <div className="w-full max-w-2xl mx-auto">
+      {/* Celebration Animation */}
+      {showCelebration && (
+        <CelebrationAnimation
+          occasion={discountResult?.promotionName}
+          onComplete={() => setShowCelebration(false)}
+        />
+      )}
+      
       <AnimatePresence mode="wait">
         {step === "cart" && (
           <motion.div
@@ -143,10 +175,49 @@ export function CheckoutFlow({
                   Review Your Order
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <Cart showCheckout={false} />
+              <CardContent className="space-y-4">
+                <Cart 
+                  showCheckout={false}
+                  discountAmount={discountResult?.discountAmount}
+                  finalAmount={discountResult?.finalAmount}
+                  promoMessage={discountResult?.message}
+                />
+                
+                {/* Promo Code Input */}
+                <div className="space-y-2">
+                  <Label htmlFor="promo-code">Have a promo code?</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="promo-code"
+                      placeholder="Enter promo code"
+                      value={promoCode}
+                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleApplyPromoCode}
+                      disabled={!promoCode.trim()}
+                    >
+                      Apply
+                    </Button>
+                  </div>
+                </div>
+                
+                {/* Promo Banner */}
+                {discountResult?.applicable && (
+                  <PromoBanner
+                    title={discountResult.promotionName || "Special Offer!"}
+                    message={discountResult.message || "Discount applied"}
+                    discountAmount={discountResult.discountAmount}
+                    variant={discountResult.message?.includes("🎉") ? "celebration" : "default"}
+                    onDismiss={() => setDiscountResult(null)}
+                  />
+                )}
+                
                 <Button
-                  className="w-full mt-6 h-14 text-base font-semibold bg-terracotta hover:bg-terracotta/90"
+                  className="w-full h-14 text-base font-semibold bg-terracotta hover:bg-terracotta/90"
                   onClick={() => setStep("auth")}
                   disabled={items.length === 0}
                 >
@@ -276,11 +347,34 @@ export function CheckoutFlow({
                   </div>
                 </RadioGroup>
 
-                <div className="border-t pt-4">
-                  <div className="flex items-center justify-between text-lg font-bold text-charcoal mb-4">
+                <div className="border-t pt-4 space-y-2">
+                  {discountResult?.applicable && (
+                    <>
+                      <div className="flex items-center justify-between text-sm text-muted-foreground">
+                        <span>Subtotal</span>
+                        <span>₹{getTotal().toFixed(2)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm text-green-600 font-semibold">
+                        <div className="flex items-center gap-2">
+                          <PromoBadge
+                            label={discountResult.promotionName || "Discount"}
+                            discountAmount={discountResult.discountAmount}
+                            variant="applied"
+                          />
+                        </div>
+                        <span>- ₹{discountResult.discountAmount.toFixed(2)}</span>
+                      </div>
+                    </>
+                  )}
+                  <div className="flex items-center justify-between text-lg font-bold text-charcoal pt-2 border-t">
                     <span>Total</span>
-                    <span>₹{getTotal().toFixed(2)}</span>
+                    <span>₹{(discountResult?.finalAmount || getTotal()).toFixed(2)}</span>
                   </div>
+                  {discountResult?.applicable && (
+                    <p className="text-xs text-green-600 text-center">
+                      You saved ₹{discountResult.discountAmount.toFixed(2)}! 🎉
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex gap-3">

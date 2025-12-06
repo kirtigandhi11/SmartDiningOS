@@ -30,11 +30,15 @@ async function fetchCustomerStats() {
 
 export function CustomerDashboard() {
   const router = useRouter();
+  const { data: session } = useSession();
   const [showPreferences, setShowPreferences] = useState(false);
+  
+  const userId = session?.user ? (session.user as any).id : undefined;
   
   const { data: stats, isLoading } = useQuery({
     queryKey: ["customer-dashboard-stats"],
     queryFn: fetchCustomerStats,
+    enabled: !!userId,
   });
 
   if (isLoading) {
@@ -80,7 +84,7 @@ export function CustomerDashboard() {
           <Card className="border-0 shadow-md hover:shadow-lg transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                Today's Orders
+                Today&apos;s Orders
               </CardTitle>
               <Calendar className="h-4 w-4 text-terracotta" />
             </CardHeader>
@@ -186,8 +190,8 @@ export function CustomerDashboard() {
       </Card>
 
       {/* Preferences Panel */}
-      {showPreferences && (
-        <PreferencesPanel onClose={() => setShowPreferences(false)} />
+      {showPreferences && userId && (
+        <PreferencesPanel userId={userId} onClose={() => setShowPreferences(false)} />
       )}
 
       {/* Recent Orders */}

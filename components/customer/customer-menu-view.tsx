@@ -6,7 +6,10 @@ import { MenuList } from "@/components/menu/menu-list";
 import { MobileMenuView } from "@/components/menu/mobile-menu-view";
 import { Cart } from "@/components/cart/cart";
 import { RecommendationsSection } from "@/components/customer/recommendations-section";
+import { CheckoutFlow } from "@/components/checkout/checkout-flow";
+import { PromoBanner } from "@/components/promo/promo-banner";
 import { useSession } from "next-auth/react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ShoppingCart, Loader2, X } from "lucide-react";
@@ -16,6 +19,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
 
 interface CustomerMenuViewProps {
   tableId: string;
@@ -35,10 +39,26 @@ export function CustomerMenuView({
   restaurant,
 }: CustomerMenuViewProps) {
   const router = useRouter();
+  const { data: session } = useSession();
   const [showCart, setShowCart] = useState(false);
+  const [showCheckout, setShowCheckout] = useState(false);
   const [mounted, setMounted] = useState(false);
   const { items, getTotal, getItemCount, setTable, clearCart, restaurantId } =
     useCartStore();
+  
+  const userId = session?.user ? (session.user as any).id : undefined;
+
+  // Check for occasions and promotions
+  const { data: occasionData } = useQuery({
+    queryKey: ["occasions", userId],
+    queryFn: async () => {
+      if (!userId) return null;
+      const response = await fetch("/api/promotions/occasions");
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!userId,
+  });
 
   useEffect(() => {
     setMounted(true);
@@ -64,19 +84,18 @@ export function CustomerMenuView({
   });
 
   const handleCheckout = async () => {
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      toast.error("Your cart is empty");
+      return;
+    }
+    // Show checkout flow with OTP authentication
+    setShowCheckout(true);
+    setShowCart(false);
+  };
 
-    const orderItems = items.map((item) => ({
-      menuItemId: item.menuItem.id,
-      quantity: item.quantity,
-      specialInstructions: item.specialInstructions,
-    }));
-
-    orderMutation.mutate({
-      items: orderItems,
-      tableId,
-      restaurantId: restaurant.id,
-    });
+  const handleCheckoutComplete = () => {
+    setShowCheckout(false);
+    setShowCart(false);
   };
 
   const handleAddToCart = (menuItem: any) => {
@@ -114,7 +133,7 @@ export function CustomerMenuView({
               </div>
             </div>
 
-            {/* Right: Cart button - geometric style */}
+            {/* Right: Cart button */}
             <Button
               variant="outline"
               className={cn(
@@ -140,7 +159,26 @@ export function CustomerMenuView({
       <div className="container mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-12">
         <div className="grid gap-6 lg:gap-8 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_420px]">
           {/* Menu Section - 70% width on desktop */}
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-6">
+            {/* Occasion Promo Banner */}
+            {occasionData?.todayOccasion && (
+              <PromoBanner
+                title={`🎉 ${occasionData.todayOccasion.name} Special!`}
+                message="Check your cart for automatic discounts"
+                variant="celebration"
+              />
+            )}
+            
+            {/* Recommendations Section */}
+            {userId && (
+              <RecommendationsSection
+                restaurantId={restaurant.id}
+                userId={userId}
+                onItemClick={handleAddToCart}
+                limit={6}
+              />
+            )}
+            
             {/* Mobile Menu View */}
             <div className="lg:hidden">
               <MobileMenuView
@@ -290,19 +328,40 @@ export function CustomerMenuView({
         )}
       </AnimatePresence>
 
-      {/* Mobile Loading Overlay */}
-      {orderMutation.isPending && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-charcoal/60 backdrop-blur-sm flex items-center justify-center">
-          <Card className="border-0 shadow-2xl">
-            <CardContent className="pt-8 pb-8 px-8">
-              <div className="flex flex-col items-center justify-center gap-4">
-                <Loader2 className="h-10 w-10 animate-spin text-terracotta" />
-                <span className="text-lg font-semibold text-charcoal">Placing order...</span>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      {/* Checkout Flow Modal */}
+      <AnimatePresence>
+        {showCheckout && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 bg-charcoal/60 z-[70] backdrop-blur-sm"
+              onClick={() => setShowCheckout(false)}
+              aria-hidden="true"
+            />
+            {/* Checkout Flow */}
+            <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 overflow-y-auto">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.3 }}
+                className="w-full max-w-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <CheckoutFlow
+                  tableId={tableId}
+                  restaurantId={restaurant.id}
+                  onComplete={handleCheckoutComplete}
+                />
+              </motion.div>
+            </div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

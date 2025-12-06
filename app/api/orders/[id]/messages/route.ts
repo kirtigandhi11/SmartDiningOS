@@ -31,12 +31,20 @@ export async function GET(
             id: true,
             name: true,
             email: true,
+            role: true,
           },
         },
       },
     });
 
-    return NextResponse.json({ messages });
+    // Transform messages to include senderId and senderRole for frontend compatibility
+    const transformedMessages = messages.map((msg) => ({
+      ...msg,
+      senderId: msg.userId || undefined,
+      senderRole: msg.user?.role || undefined,
+    }));
+
+    return NextResponse.json({ messages: transformedMessages });
   } catch (error) {
     console.error("Error fetching messages:", error);
     return NextResponse.json(
@@ -100,6 +108,7 @@ export async function POST(
             id: true,
             name: true,
             email: true,
+            role: true,
           },
         },
       },
@@ -122,7 +131,14 @@ export async function POST(
       console.error("Failed to emit message event:", error);
     }
 
-    return NextResponse.json({ message: newMessage });
+    // Transform message to include senderId and senderRole for frontend compatibility
+    const transformedMessage = {
+      ...newMessage,
+      senderId: newMessage.userId || undefined,
+      senderRole: newMessage.user?.role || undefined,
+    };
+
+    return NextResponse.json({ message: transformedMessage });
   } catch (error) {
     console.error("Error sending message:", error);
     return NextResponse.json(

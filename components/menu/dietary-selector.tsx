@@ -28,8 +28,12 @@ export function DietarySelector({
           variant={selectedDietaryType === type.value ? "default" : "outline"}
           size="sm"
           onClick={() => onDietaryTypeChange(type.value)}
+          className={cn(
+            "transition-all duration-200",
+            selectedDietaryType === type.value && "shadow-micro"
+          )}
         >
-          <span className="mr-1">{type.icon}</span>
+          <span className="mr-1.5">{type.icon}</span>
           {type.label}
         </Button>
       ))}

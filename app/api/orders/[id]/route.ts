@@ -55,13 +55,16 @@ export async function GET(
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    // Check if user has permission to view this order
+    // Allow public access to order details (for order tracking)
+    // Only restrict if user is logged in and not admin, and order belongs to different user
     if (session && (session.user as any)?.role !== "ADMIN") {
       const userId = (session.user as any)?.id;
-      if (order.userId !== userId) {
+      // If order has a userId and it doesn't match, restrict access
+      if (order.userId && order.userId !== userId) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
       }
     }
+    // If no session, allow access (public order tracking)
 
     return NextResponse.json({ order });
   } catch (error) {

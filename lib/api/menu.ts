@@ -1,4 +1,5 @@
 import { MenuItem } from "@prisma/client";
+import { handleFetchError } from "@/lib/utils/fetch-error-handler";
 
 export interface MenuItemsResponse {
   items: MenuItem[];
@@ -49,43 +50,72 @@ export async function fetchMenuItems(params?: {
   if (params?.page) searchParams.set("page", String(params.page));
   if (params?.limit) searchParams.set("limit", String(params.limit));
 
-  const response = await fetch(`/api/menu/items?${searchParams.toString()}`);
-  
-  if (!response.ok) {
-    throw new Error("Failed to fetch menu items");
+  try {
+    const response = await fetch(`/api/menu/items?${searchParams.toString()}`);
+    
+    if (!response.ok) {
+      try {
+        const error = await response.json();
+        throw new Error(error.error || "Failed to fetch menu items");
+      } catch (e) {
+        if (e instanceof Error) throw e;
+        throw new Error(`Failed to fetch menu items: ${response.status} ${response.statusText}`);
+      }
+    }
+    
+    return await response.json();
+  } catch (error) {
+    return handleFetchError(error, "Failed to fetch menu items");
   }
-  
-  return response.json();
 }
 
 // Fetch single menu item
 export async function fetchMenuItem(id: string): Promise<MenuItem> {
-  const response = await fetch(`/api/menu/items/${id}`);
-  
-  if (!response.ok) {
-    throw new Error("Failed to fetch menu item");
+  try {
+    const response = await fetch(`/api/menu/items/${id}`);
+    
+    if (!response.ok) {
+      try {
+        const error = await response.json();
+        throw new Error(error.error || "Failed to fetch menu item");
+      } catch (e) {
+        if (e instanceof Error) throw e;
+        throw new Error(`Failed to fetch menu item: ${response.status} ${response.statusText}`);
+      }
+    }
+    
+    return await response.json();
+  } catch (error) {
+    return handleFetchError(error, "Failed to fetch menu item");
   }
-  
-  return response.json();
 }
 
 // Create menu item
 export async function createMenuItem(data: CreateMenuItemRequest): Promise<MenuItem> {
-  const response = await fetch("/api/menu/items", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  
-  if (!response.ok) {
-    const error = await response.json();
-    const errorMessage = error.details 
-      ? `${error.error}: ${error.details}` 
-      : error.error || "Failed to create menu item";
-    throw new Error(errorMessage);
+  try {
+    const response = await fetch("/api/menu/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    
+    if (!response.ok) {
+      try {
+        const error = await response.json();
+        const errorMessage = error.details 
+          ? `${error.error}: ${error.details}` 
+          : error.error || "Failed to create menu item";
+        throw new Error(errorMessage);
+      } catch (e) {
+        if (e instanceof Error) throw e;
+        throw new Error(`Failed to create menu item: ${response.status} ${response.statusText}`);
+      }
+    }
+    
+    return await response.json();
+  } catch (error) {
+    return handleFetchError(error, "Failed to create menu item");
   }
-  
-  return response.json();
 }
 
 // Update menu item
@@ -93,32 +123,50 @@ export async function updateMenuItem(
   id: string,
   data: UpdateMenuItemRequest
 ): Promise<MenuItem> {
-  const response = await fetch(`/api/menu/items/${id}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  
-  if (!response.ok) {
-    const error = await response.json();
-    const errorMessage = error.details 
-      ? `${error.error}: ${error.details}` 
-      : error.error || "Failed to update menu item";
-    throw new Error(errorMessage);
+  try {
+    const response = await fetch(`/api/menu/items/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    
+    if (!response.ok) {
+      try {
+        const error = await response.json();
+        const errorMessage = error.details 
+          ? `${error.error}: ${error.details}` 
+          : error.error || "Failed to update menu item";
+        throw new Error(errorMessage);
+      } catch (e) {
+        if (e instanceof Error) throw e;
+        throw new Error(`Failed to update menu item: ${response.status} ${response.statusText}`);
+      }
+    }
+    
+    return await response.json();
+  } catch (error) {
+    return handleFetchError(error, "Failed to update menu item");
   }
-  
-  return response.json();
 }
 
 // Delete menu item
 export async function deleteMenuItem(id: string): Promise<void> {
-  const response = await fetch(`/api/menu/items/${id}`, {
-    method: "DELETE",
-  });
-  
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to delete menu item");
+  try {
+    const response = await fetch(`/api/menu/items/${id}`, {
+      method: "DELETE",
+    });
+    
+    if (!response.ok) {
+      try {
+        const error = await response.json();
+        throw new Error(error.error || "Failed to delete menu item");
+      } catch (e) {
+        if (e instanceof Error) throw e;
+        throw new Error(`Failed to delete menu item: ${response.status} ${response.statusText}`);
+      }
+    }
+  } catch (error) {
+    return handleFetchError(error, "Failed to delete menu item");
   }
 }
 

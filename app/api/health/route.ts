@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { jsonResponse } from "@/lib/utils/api-response";
 
 export async function GET() {
-  return NextResponse.json({
+  return jsonResponse({
     status: "ok",
     timestamp: new Date().toISOString(),
     service: "SmartDiningOS API",

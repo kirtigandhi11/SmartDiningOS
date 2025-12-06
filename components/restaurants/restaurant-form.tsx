@@ -15,8 +15,8 @@ const restaurantSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
   logo: z.string().url("Invalid logo URL").optional().or(z.literal("")),
-  currency: z.string().optional(),
-  timezone: z.string().optional(),
+  currency: z.string().min(1, "Currency is required"),
+  timezone: z.string().min(1, "Timezone is required"),
 });
 
 type RestaurantFormData = z.infer<typeof restaurantSchema>;

@@ -181,9 +181,9 @@ export async function POST(request: NextRequest) {
     // Handle Prisma unique constraint error
     if (error.code === "P2002") {
       const target = error.meta?.target;
-      if (target?.includes("number")) {
+      if (target?.includes("number") || target?.includes("restaurantId")) {
         return NextResponse.json(
-          { error: "Table number already exists" },
+          { error: "Table number already exists for this restaurant" },
           { status: 400 }
         );
       }

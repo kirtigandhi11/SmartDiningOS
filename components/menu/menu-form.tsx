@@ -41,6 +41,7 @@ const menuItemSchema = z.object({
   dietaryType: z.enum(["VEG", "NON_VEG", "VEGAN", "OTHER"]).default("OTHER"),
   image: z.string().url().optional().or(z.literal("")),
   available: z.boolean().default(true),
+  preparationTime: z.coerce.number().int().positive().optional().nullable(),
 });
 
 type MenuItemFormData = z.infer<typeof menuItemSchema>;
@@ -78,6 +79,7 @@ export function MenuForm({
           dietaryType: (menuItem as any).dietaryType || "OTHER",
           image: menuItem.image || "",
           available: menuItem.available,
+          preparationTime: (menuItem as any).preparationTime || null,
         }
       : {
           name: "",
@@ -87,6 +89,7 @@ export function MenuForm({
           dietaryType: "OTHER",
           available: true,
           image: "",
+          preparationTime: null,
         },
   });
 
@@ -112,6 +115,7 @@ export function MenuForm({
       setValue("dietaryType", (existingItem as any).dietaryType || "OTHER");
       setValue("image", existingItem.image || "");
       setValue("available", existingItem.available);
+      setValue("preparationTime", (existingItem as any).preparationTime || null);
     }
   }, [existingItem, setValue]);
 
@@ -121,6 +125,7 @@ export function MenuForm({
         ...data,
         restaurantId,
         image: data.image || undefined,
+        preparationTime: data.preparationTime || undefined,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["menu-items"] });
@@ -138,6 +143,7 @@ export function MenuForm({
       updateMenuItem(menuItem!.id, {
         ...data,
         image: data.image || undefined,
+        preparationTime: data.preparationTime !== undefined ? data.preparationTime : undefined,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["menu-items"] });
@@ -223,6 +229,34 @@ export function MenuForm({
               )}
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="preparationTime">Preparation Time (minutes)</Label>
+              <Input
+                id="preparationTime"
+                type="number"
+                min="1"
+                {...register("preparationTime", {
+                  valueAsNumber: true,
+                  setValueAs: (value) => {
+                    if (value === "" || value === null || value === undefined) {
+                      return null;
+                    }
+                    const num = parseInt(value);
+                    return isNaN(num) || num <= 0 ? null : num;
+                  }
+                })}
+                placeholder="e.g., 15"
+              />
+              <p className="text-xs text-muted-foreground">
+                Estimated time to prepare this item (helps with order timing)
+              </p>
+              {errors.preparationTime && (
+                <p className="text-sm text-destructive">{errors.preparationTime.message}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="category">Category *</Label>
               <div className="space-y-2">

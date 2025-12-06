@@ -34,18 +34,6 @@ export default async function MenuManagementPage() {
     );
   }
 
-  return (
-    <div className="container mx-auto p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold">Menu Management</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage menu items for {restaurant.name}
-          </p>
-        </div>
-      </div>
-      <MenuManagement restaurantId={restaurant.id} />
-    </div>
-  );
+  return <MenuManagement restaurantId={restaurant.id} restaurantName={restaurant.name} />;
 }
 

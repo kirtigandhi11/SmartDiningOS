@@ -144,6 +144,15 @@ export async function PUT(
       // Don't fail the request if notification fails
     }
 
+    // Purge Cloudflare cache for order-related pages
+    try {
+      const { purgeOrderCache } = await import("@/lib/utils/cloudflare-cache");
+      await purgeOrderCache();
+    } catch (error) {
+      console.error("Failed to purge cache:", error);
+      // Don't fail the request if cache purge fails
+    }
+
     return NextResponse.json({ order: updatedOrder });
   } catch (error) {
     console.error("Error updating order status:", error);

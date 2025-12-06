@@ -113,9 +113,12 @@ export async function PUT(
       
       // Only update if number is different
       if (parsedNumber !== existingTable.number) {
-        // Check for duplicate table number
-        const duplicateTable = await prisma.table.findUnique({
-          where: { number: parsedNumber },
+        // Check for duplicate table number within the same restaurant
+        const duplicateTable = await prisma.table.findFirst({
+          where: { 
+            number: parsedNumber,
+            restaurantId: existingTable.restaurantId,
+          },
         });
 
         if (duplicateTable && duplicateTable.id !== existingTable.id) {

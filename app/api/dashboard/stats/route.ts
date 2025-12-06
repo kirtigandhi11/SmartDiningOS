@@ -1,14 +1,16 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/core/auth/config";
 import { prisma } from "@/lib/prisma";
+import { jsonResponse, errorResponse } from "@/lib/utils/api-response";
 
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return errorResponse("Unauthorized", 401);
     }
+
 
     const userRole = (session.user as any)?.role;
     const userId = (session.user as any)?.id;
@@ -62,7 +64,7 @@ export async function GET(request: NextRequest) {
         }),
       ]);
 
-      return NextResponse.json({
+      return jsonResponse({
         totalOrders,
         todayOrders,
         totalSpent: totalSpent._sum.totalAmount || 0,
@@ -114,7 +116,7 @@ export async function GET(request: NextRequest) {
           createdAt: { gte: todayStart },
           status: { in: ["COMPLETED", "SERVED"] },
         },
-        _sum: { finalAmount: true },
+        _sum: { totalAmount: true },
       }),
       
       // Week revenue
@@ -124,7 +126,7 @@ export async function GET(request: NextRequest) {
           createdAt: { gte: weekStart },
           status: { in: ["COMPLETED", "SERVED"] },
         },
-        _sum: { finalAmount: true },
+        _sum: { totalAmount: true },
       }),
       
       // Month revenue
@@ -134,7 +136,7 @@ export async function GET(request: NextRequest) {
           createdAt: { gte: monthStart },
           status: { in: ["COMPLETED", "SERVED"] },
         },
-        _sum: { finalAmount: true },
+        _sum: { totalAmount: true },
       }),
       
       // Active tables
@@ -196,24 +198,25 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    return NextResponse.json({
+    const response = jsonResponse({
       totalOrders,
       todayOrders,
       pendingOrders,
-      todayRevenue: todayRevenue._sum.finalAmount || 0,
-      weekRevenue: weekRevenue._sum.finalAmount || 0,
-      monthRevenue: monthRevenue._sum.finalAmount || 0,
+      todayRevenue: todayRevenue._sum.totalAmount || 0,
+      weekRevenue: weekRevenue._sum.totalAmount || 0,
+      monthRevenue: monthRevenue._sum.totalAmount || 0,
       activeTables,
       totalMenuItems,
       recentOrders,
       topItems: topItemsWithNames,
     });
+
+    // Add cache headers for better performance (10s cache, 30s stale-while-revalidate)
+    response.headers.set("Cache-Control", "public, s-maxage=10, stale-while-revalidate=30");
+    return response;
   } catch (error) {
     console.error("Error fetching dashboard stats:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch dashboard stats" },
-      { status: 500 }
-    );
+    return errorResponse("Failed to fetch dashboard stats", 500);
   }
 }
 

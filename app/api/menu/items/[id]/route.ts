@@ -12,6 +12,7 @@ const updateMenuItemSchema = z.object({
   dietaryType: z.enum(["VEG", "NON_VEG", "VEGAN", "OTHER"]).optional(),
   image: z.string().url().optional().or(z.literal("")),
   available: z.boolean().optional(),
+  preparationTime: z.number().int().positive().optional().nullable(), // Preparation time in minutes
 });
 
 // GET /api/menu/items/:id - Get single menu item
@@ -75,6 +76,7 @@ export async function PUT(
     if (validatedData.category !== undefined) updateData.category = validatedData.category;
     if (validatedData.dietaryType !== undefined) updateData.dietaryType = validatedData.dietaryType;
     if (validatedData.available !== undefined) updateData.available = validatedData.available;
+    if (validatedData.preparationTime !== undefined) updateData.preparationTime = validatedData.preparationTime;
     
     // Handle image field - empty string means null, undefined means don't update
     if (validatedData.image !== undefined) {
@@ -85,6 +87,32 @@ export async function PUT(
       where: { id: params.id },
       data: updateData,
     });
+
+    // Emit real-time update via Socket.io
+    try {
+      const { emitMenuItemUpdate, emitPriceUpdate, emitAvailabilityUpdate } = await import("@/lib/services/menu-socket");
+      emitMenuItemUpdate(menuItem.restaurantId, menuItem);
+      
+      // Emit specific updates if price or availability changed
+      if (validatedData.price !== undefined) {
+        emitPriceUpdate(menuItem.restaurantId, menuItem.id, menuItem.price);
+      }
+      if (validatedData.available !== undefined) {
+        emitAvailabilityUpdate(menuItem.restaurantId, menuItem.id, menuItem.available);
+      }
+    } catch (error) {
+      // Socket.io not initialized, continue silently
+      console.debug("Socket.io not available for menu update");
+    }
+
+    // Purge Cloudflare cache
+    try {
+      const { purgeMenuCache } = await import("@/lib/utils/cloudflare-cache");
+      await purgeMenuCache();
+    } catch (error) {
+      console.error("Failed to purge cache:", error);
+      // Don't fail the request if cache purge fails
+    }
 
     return NextResponse.json(menuItem);
   } catch (error) {
@@ -131,9 +159,35 @@ export async function DELETE(
       );
     }
 
+    // Get menu item before deletion to emit event
+    const menuItem = await prisma.menuItem.findUnique({
+      where: { id: params.id },
+      select: { restaurantId: true },
+    });
+
     await prisma.menuItem.delete({
       where: { id: params.id },
     });
+
+    // Emit real-time deletion via Socket.io
+    if (menuItem) {
+      try {
+        const { emitMenuItemDeleted } = await import("@/lib/services/menu-socket");
+        emitMenuItemDeleted(menuItem.restaurantId, params.id);
+      } catch (error) {
+        // Socket.io not initialized, continue silently
+        console.debug("Socket.io not available for menu deletion");
+      }
+    }
+
+    // Purge Cloudflare cache
+    try {
+      const { purgeMenuCache } = await import("@/lib/utils/cloudflare-cache");
+      await purgeMenuCache();
+    } catch (error) {
+      console.error("Failed to purge cache:", error);
+      // Don't fail the request if cache purge fails
+    }
 
     return NextResponse.json({ message: "Menu item deleted successfully" });
   } catch (error) {

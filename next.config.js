@@ -1,5 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  eslint: {
+    ignoreDuringBuilds: false,
+  },
+  typescript: {
+    ignoreBuildErrors: false,
+  },
   images: {
     domains: ['localhost', 'res.cloudinary.com'],
     remotePatterns: [
@@ -43,10 +49,16 @@ const nextConfig = {
         config.externals.push('firebase-admin', 'socket.io');
       }
     }
+    
+    // Ensure framer-motion is properly handled
+    config.resolve.alias = {
+      ...config.resolve.alias,
+    };
+    
     return config;
   },
   // Ensure compatibility with all browsers
-  transpilePackages: [],
+  transpilePackages: ['framer-motion'],
   // Optimize for production
   swcMinify: true,
   // Compiler options for better browser compatibility

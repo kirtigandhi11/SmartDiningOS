@@ -17,6 +17,7 @@ import {
 import { OrderStatus } from "@prisma/client";
 import { useSocket } from "@/hooks/use-socket";
 import { toast } from "sonner";
+import { formatDateTime } from "@/lib/utils/date";
 
 interface OrderTrackingProps {
   order: OrderResponse;
@@ -151,87 +152,90 @@ export function OrderTracking({ order: initialOrder }: OrderTrackingProps) {
   };
 
   return (
-    <div className="container mx-auto px-4 py-6 max-w-4xl">
-      <div className="space-y-6">
-        {/* Order Header */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Order #{order.orderNumber}</CardTitle>
-                <CardDescription>
-                  Placed on {new Date(order.createdAt).toLocaleString()}
-                </CardDescription>
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-4 md:py-6 max-w-4xl">
+        <div className="space-y-4 md:space-y-6">
+          {/* Order Header - Mobile Optimized */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <CardTitle className="text-xl md:text-2xl">Order #{order.orderNumber}</CardTitle>
+                  <CardDescription className="text-xs md:text-sm">
+                    Placed on {formatDateTime(order.createdAt)}
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge
+                    variant="outline"
+                    className={`flex items-center gap-2 ${statusInfo.color} text-white text-xs md:text-sm`}
+                  >
+                    {statusInfo.icon}
+                    {statusInfo.label}
+                  </Badge>
+                  {connectionStatus}
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge
-                  variant="outline"
-                  className={`flex items-center gap-2 ${statusInfo.color} text-white`}
-                >
-                  {statusInfo.icon}
-                  {statusInfo.label}
-                </Badge>
-                {connectionStatus}
-              </div>
-            </div>
-          </CardHeader>
-        </Card>
+            </CardHeader>
+          </Card>
 
-        {/* Order Items */}
+        {/* Order Items - Mobile Optimized */}
         <Card>
           <CardHeader>
-            <CardTitle>Order Items</CardTitle>
+            <CardTitle className="text-lg md:text-xl">Order Items</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-3 md:space-y-4">
               {order.items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-start justify-between p-3 border rounded-lg"
+                  className="flex items-start justify-between p-3 border rounded-lg gap-3"
                 >
-                  <div className="flex-1">
-                    <h4 className="font-medium">{item.menuItem.name}</h4>
-                    <p className="text-sm text-muted-foreground">
-                      Quantity: {item.quantity} × ₹{item.price.toFixed(2)}
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-medium text-sm md:text-base truncate">{item.menuItem.name}</h4>
+                    <p className="text-xs md:text-sm text-muted-foreground mt-1">
+                      {item.quantity} × ₹{item.price.toFixed(2)}
                     </p>
                     {item.specialInstructions && (
-                      <p className="text-xs text-muted-foreground mt-1">
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
                         Note: {item.specialInstructions}
                       </p>
                     )}
                   </div>
-                  <p className="font-semibold">
+                  <p className="font-semibold text-sm md:text-base flex-shrink-0">
                     ₹{(item.price * item.quantity).toFixed(2)}
                   </p>
                 </div>
               ))}
             </div>
-            <div className="mt-4 pt-4 border-t flex items-center justify-between text-lg font-semibold">
+            <div className="mt-4 pt-4 border-t flex items-center justify-between text-base md:text-lg font-semibold">
               <span>Total</span>
               <span>₹{order.totalAmount.toFixed(2)}</span>
             </div>
           </CardContent>
         </Card>
 
-        {/* Order Info */}
+        {/* Order Info - Mobile Optimized */}
         <Card>
           <CardHeader>
-            <CardTitle>Order Information</CardTitle>
+            <CardTitle className="text-lg md:text-xl">Order Information</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Restaurant:</span>
-              <span className="font-medium">{order.restaurant.name}</span>
-            </div>
-            {order.table && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Table:</span>
-                <span className="font-medium">Table {order.table.number}</span>
+          <CardContent className="space-y-3">
+            {order.restaurant && (
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-2">
+                <span className="text-xs md:text-sm text-muted-foreground">Restaurant:</span>
+                <span className="text-sm md:text-base font-medium">{order.restaurant.name}</span>
               </div>
             )}
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Status:</span>
-              <Badge variant="outline">{statusInfo.label}</Badge>
+            {order.table && (
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-2">
+                <span className="text-xs md:text-sm text-muted-foreground">Table:</span>
+                <span className="text-sm md:text-base font-medium">Table {order.table.number}</span>
+              </div>
+            )}
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 sm:gap-2">
+              <span className="text-xs md:text-sm text-muted-foreground">Status:</span>
+              <Badge variant="outline" className="w-fit">{statusInfo.label}</Badge>
             </div>
           </CardContent>
         </Card>
@@ -251,13 +255,13 @@ export function OrderTracking({ order: initialOrder }: OrderTrackingProps) {
           </Card>
         )}
 
-        {/* Status Progress */}
+        {/* Status Progress - Mobile Optimized */}
         <Card>
           <CardHeader>
-            <CardTitle>Order Status</CardTitle>
+            <CardTitle className="text-lg md:text-xl">Order Status</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-2 md:space-y-4">
               {Object.entries(statusConfig).map(([status, config]) => {
                 const isActive =
                   order.status === status ||
@@ -279,19 +283,21 @@ export function OrderTracking({ order: initialOrder }: OrderTrackingProps) {
                 return (
                   <div
                     key={status}
-                    className={`flex items-center gap-3 p-3 rounded-lg ${
+                    className={`flex items-center gap-2 md:gap-3 p-2 md:p-3 rounded-lg ${
                       isActive ? "bg-primary/10" : "bg-muted/50"
                     }`}
                   >
                     <div
-                      className={`p-2 rounded-full ${
+                      className={`p-1.5 md:p-2 rounded-full flex-shrink-0 ${
                         isActive ? config.color : "bg-gray-300"
                       } text-white`}
                     >
                       {config.icon}
                     </div>
                     <span
-                      className={isActive ? "font-medium" : "text-muted-foreground"}
+                      className={`text-sm md:text-base ${
+                        isActive ? "font-medium" : "text-muted-foreground"
+                      }`}
                     >
                       {config.label}
                     </span>
@@ -301,6 +307,7 @@ export function OrderTracking({ order: initialOrder }: OrderTrackingProps) {
             </div>
           </CardContent>
         </Card>
+        </div>
       </div>
     </div>
   );

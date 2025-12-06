@@ -7,8 +7,10 @@ import { completeOrder } from "@/lib/api/orders";
 import { ActiveOrdersList } from "./active-orders-list";
 import { OrderQueue } from "./order-queue";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { formatDateTime } from "@/lib/utils/date";
 import { Button } from "@/components/ui/button";
-import { Loader2, RefreshCw, Package } from "lucide-react";
+import { Loader2, RefreshCw, Package, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
 import { OrderStatus } from "@prisma/client";
@@ -186,6 +188,102 @@ export function StaffOrdersView({ restaurantId }: StaffOrdersViewProps) {
                 handleRefresh();
               }}
             />
+          )}
+        </div>
+      )}
+
+      {/* Served Orders - Can be completed */}
+      {statusFilter === "all" && servedOrders.length > 0 && (
+        <div>
+          <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-gray-600" />
+            Served Orders ({servedOrders.length})
+          </h2>
+          <div className="space-y-3">
+            {servedOrders.map((order) => (
+              <Card key={order.id} className="border-gray-300">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-semibold">Order #{order.orderNumber}</span>
+                        <Badge className="bg-gray-500 text-white border-0">
+                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                          Served
+                        </Badge>
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {order.table ? `Table ${order.table.number}` : "No table"} • {order.items?.length || 0} item(s) • ${order.totalAmount.toFixed(2)}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        Served at: {formatDateTime(order.updatedAt || order.createdAt)}
+                      </div>
+                    </div>
+                    <Button
+                      onClick={() => completeOrderMutation.mutate(order.id)}
+                      disabled={completeOrderMutation.isPending}
+                      size="sm"
+                      variant="default"
+                      className="ml-4"
+                    >
+                      <CheckCircle2 className="h-4 w-4 mr-2" />
+                      Complete Order
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Served Orders Only View */}
+      {statusFilter === "SERVED" && (
+        <div>
+          <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-gray-600" />
+            Served Orders ({servedOrders.length})
+          </h2>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {servedOrders.map((order) => (
+                <Card key={order.id} className="border-gray-300">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-semibold">Order #{order.orderNumber}</span>
+                          <Badge className="bg-gray-500 text-white border-0">
+                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            Served
+                          </Badge>
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          {order.table ? `Table ${order.table.number}` : "No table"} • {order.items?.length || 0} item(s) • ${order.totalAmount.toFixed(2)}
+                        </div>
+                        <div className="text-xs text-muted-foreground mt-1">
+                          Served at: {formatDateTime(order.updatedAt || order.createdAt)}
+                        </div>
+                      </div>
+                      <Button
+                        onClick={() => completeOrderMutation.mutate(order.id)}
+                        disabled={completeOrderMutation.isPending}
+                        size="sm"
+                        variant="default"
+                        className="ml-4"
+                      >
+                        <CheckCircle2 className="h-4 w-4 mr-2" />
+                        Complete Order
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
           )}
         </div>
       )}

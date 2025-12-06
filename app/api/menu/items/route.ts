@@ -104,6 +104,9 @@ export async function POST(req: NextRequest) {
     if (validatedData.image) {
       createData.image = validatedData.image;
     }
+    if (validatedData.preparationTime) {
+      createData.preparationTime = validatedData.preparationTime;
+    }
 
     const menuItem = await prisma.menuItem.create({
       data: createData,
@@ -116,6 +119,15 @@ export async function POST(req: NextRequest) {
     } catch (error) {
       // Socket.io not initialized, continue silently
       console.debug("Socket.io not available for menu update");
+    }
+
+    // Purge Cloudflare cache
+    try {
+      const { purgeMenuCache } = await import("@/lib/utils/cloudflare-cache");
+      await purgeMenuCache();
+    } catch (error) {
+      console.error("Failed to purge cache:", error);
+      // Don't fail the request if cache purge fails
     }
 
     return NextResponse.json(menuItem, { status: 201 });

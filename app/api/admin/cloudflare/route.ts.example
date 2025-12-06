@@ -1,0 +1,101 @@
+/**
+ * Cloudflare API Routes Example
+ * 
+ * Copy this file to app/api/admin/cloudflare/route.ts
+ * and customize based on your needs.
+ * 
+ * Make sure to add authentication/authorization middleware
+ * before using in production!
+ */
+
+import { cloudflareService } from '@/lib/services/cloudflare.service';
+import { NextResponse } from 'next/server';
+
+/**
+ * GET /api/admin/cloudflare
+ * Get Cloudflare configuration status
+ */
+export async function GET() {
+  try {
+    const config = cloudflareService.getConfig();
+    return NextResponse.json({
+      configured: config.configured,
+      zoneId: config.zoneId,
+      accountId: config.accountId,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'Failed to get Cloudflare config' },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * Example: Get DNS records
+ * GET /api/admin/cloudflare/dns
+ */
+export async function getDNSRecords() {
+  try {
+    if (!cloudflareService.isConfigured()) {
+      return NextResponse.json(
+        { error: 'Cloudflare not configured' },
+        { status: 500 }
+      );
+    }
+
+    const response = await cloudflareService.getDNSRecords();
+    return NextResponse.json(response);
+  } catch (error) {
+    console.error('Cloudflare API error:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch DNS records' },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * Example: Purge cache
+ * POST /api/admin/cloudflare/purge
+ */
+export async function purgeCache(request: Request) {
+  try {
+    if (!cloudflareService.isConfigured()) {
+      return NextResponse.json(
+        { error: 'Cloudflare not configured' },
+        { status: 500 }
+      );
+    }
+
+    const body = await request.json();
+    const { urls, tags, purgeAll } = body;
+
+    let response;
+    if (purgeAll) {
+      response = await cloudflareService.purgeAllCache();
+    } else if (urls && urls.length > 0) {
+      response = await cloudflareService.purgeCacheByURLs(urls);
+    } else if (tags && tags.length > 0) {
+      response = await cloudflareService.purgeCacheByTags(tags);
+    } else {
+      return NextResponse.json(
+        { error: 'Invalid purge request' },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Cache purged successfully',
+      result: response,
+    });
+  } catch (error) {
+    console.error('Cloudflare purge error:', error);
+    return NextResponse.json(
+      { error: 'Failed to purge cache' },
+      { status: 500 }
+    );
+  }
+}
+

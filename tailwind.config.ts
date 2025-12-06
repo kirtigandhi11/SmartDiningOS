@@ -132,6 +132,10 @@ const config: Config = {
         "scale-in": "scale-in 0.2s ease-out",
         "sidebar-expand": "sidebar-expand 0.3s ease-out",
         "bounce-up": "bounce-up 0.3s ease-out",
+        "float": "float 3s ease-in-out infinite",
+        "pulse-glow": "pulse-glow 2s ease-in-out infinite",
+        "gradient-shift": "gradient-shift 3s ease infinite",
+        "slide-up-fade": "slide-up-fade 0.5s ease-out",
       },
       screens: {
         'xs': '475px',

@@ -34,18 +34,6 @@ export default async function TablesPage() {
     );
   }
 
-  return (
-    <div className="container mx-auto p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold">Table Management</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage tables for {restaurant.name}
-          </p>
-        </div>
-      </div>
-      <TableManagement restaurantId={restaurant.id} />
-    </div>
-  );
+  return <TableManagement restaurantId={restaurant.id} restaurantName={restaurant.name} />;
 }
 
